@@ -27,10 +27,9 @@ services:
   # FRONTEND: Personal Wealth OS Dashboard (React + Vite + Tailwind)
   # Provider: Render Static Site (Free Tier)
   # ---------------------------------------------------------------------------
-  - type: static
+  - type: web
     name: personal-wealth-os-web
-    plan: free
-    region: singapore
+    runtime: static
     buildCommand: npm --prefix frontend install && npm --prefix frontend run build
     staticPublishPath: frontend/dist
     routes:
