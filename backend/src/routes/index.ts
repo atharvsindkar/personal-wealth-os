@@ -5,6 +5,7 @@ import dashboardRoutes from './dashboard.routes.js';
 import transactionRoutes from './transaction.routes.js';
 import categoryRoutes from './category.routes.js';
 import transferRoutes from './transfer.routes.js';
+import mobileRoutes from './mobile.routes.js';
 
 const router = Router();
 
@@ -23,5 +24,6 @@ router.use('/dashboard', dashboardRoutes);
 router.use('/transactions', transactionRoutes);
 router.use('/categories', categoryRoutes);
 router.use('/transfers', transferRoutes);
+router.use('/mobile', mobileRoutes);
 
 export default router;
