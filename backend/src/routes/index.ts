@@ -2,6 +2,9 @@ import { Router } from 'express';
 import authRoutes from './auth.routes.js';
 import accountRoutes from './account.routes.js';
 import dashboardRoutes from './dashboard.routes.js';
+import transactionRoutes from './transaction.routes.js';
+import categoryRoutes from './category.routes.js';
+import transferRoutes from './transfer.routes.js';
 
 const router = Router();
 
@@ -17,5 +20,8 @@ router.get('/health', (req, res) => {
 router.use('/auth', authRoutes);
 router.use('/accounts', accountRoutes);
 router.use('/dashboard', dashboardRoutes);
+router.use('/transactions', transactionRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/transfers', transferRoutes);
 
 export default router;

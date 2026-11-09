@@ -1,5 +1,28 @@
 export type AccountType = 'SAVINGS' | 'CURRENT' | 'SALARY' | 'CASH' | 'CREDIT_CARD' | 'OTHER';
 export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'CLOSED';
+export type TransactionDirection = 'DEBIT' | 'CREDIT';
+export type TransactionType =
+  | 'INCOME'
+  | 'EXPENSE'
+  | 'INTERNAL_TRANSFER'
+  | 'REFUND'
+  | 'INVESTMENT'
+  | 'LOAN_REPAYMENT'
+  | 'ASSET_PURCHASE'
+  | 'ASSET_SALE'
+  | 'INTEREST_RECEIVED'
+  | 'BANK_CHARGES'
+  | 'ADJUSTMENT';
+
+export type PaymentMethod =
+  | 'UPI'
+  | 'NET_BANKING'
+  | 'DEBIT_CARD'
+  | 'CREDIT_CARD'
+  | 'CASH'
+  | 'CHEQUE'
+  | 'NEFT_RTGS'
+  | 'OTHER';
 
 export interface User {
   id: string;
@@ -23,6 +46,59 @@ export interface BankAccount {
   status: AccountStatus;
   notes?: string | null;
   createdAt: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
+  icon?: string | null;
+  color?: string | null;
+  parentCategoryId?: string | null;
+  isDefault: boolean;
+}
+
+export interface FinancialTransaction {
+  id: string;
+  accountId: string;
+  accountNickname: string;
+  bankName: string;
+  accountType: AccountType;
+  lastFourDigits?: string | null;
+  amountPaise: string;
+  amountFormatted: string;
+  direction: TransactionDirection;
+  type: TransactionType;
+  transactionDate: string;
+  description: string;
+  merchant?: string | null;
+  categoryId?: string | null;
+  categoryName: string;
+  categoryIcon?: string | null;
+  categoryColor?: string | null;
+  paymentMethod: PaymentMethod;
+  referenceNumber?: string | null;
+  source: string;
+  status: string;
+  isReversal: boolean;
+  reversedTransactionId?: string | null;
+  notes?: string | null;
+  isTransfer: boolean;
+  createdAt: string;
+}
+
+export interface TransferRecord {
+  id: string;
+  transactionId: string;
+  sourceAccount: { id: string; accountNickname: string; bankName: string };
+  destinationAccount: { id: string; accountNickname: string; bankName: string };
+  amountPaise: string;
+  amountFormatted: string;
+  feePaise: string;
+  feeFormatted: string;
+  referenceNumber?: string | null;
+  transferDate: string;
+  notes?: string | null;
 }
 
 export interface DashboardOverview {
@@ -74,7 +150,7 @@ export interface DashboardOverview {
     merchant?: string | null;
     amountPaise: string;
     amountFormatted: string;
-    direction: 'DEBIT' | 'CREDIT';
+    direction: TransactionDirection;
     type: string;
     transactionDate: string;
     accountNickname: string;

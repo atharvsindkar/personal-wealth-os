@@ -39,53 +39,15 @@ Authenticates the single master administrator and establishes an HTTP-only secur
 ### 1.2 POST `/auth/logout`
 Terminates the session and destroys the active session cookie.
 
-- **Success Response (200 OK)**:
-  ```json
-  {
-    "success": true,
-    "message": "Logged out successfully"
-  }
-  ```
-
 ---
 
 ### 1.3 GET `/auth/me`
 Retrieves current authenticated session details.
 
-- **Headers**: Cookie `wealth_os_session` or `Authorization: Bearer <token>`
-- **Success Response (200 OK)**:
-  ```json
-  {
-    "success": true,
-    "data": {
-      "user": {
-        "id": "uuid-v4",
-        "email": "user@example.com",
-        "name": "Wealth Owner"
-      }
-    }
-  }
-  ```
-
 ---
 
 ### 1.4 POST `/auth/change-password`
 Re-hashes password with Argon2id and invalidates all existing sessions.
-
-- **Request Body**:
-  ```json
-  {
-    "currentPassword": "OldPassword123",
-    "newPassword": "NewStrongPassword456"
-  }
-  ```
-- **Success Response (200 OK)**:
-  ```json
-  {
-    "success": true,
-    "message": "Password changed successfully. Please log in with your new password."
-  }
-  ```
 
 ---
 
@@ -94,49 +56,10 @@ Re-hashes password with Argon2id and invalidates all existing sessions.
 ### 2.1 GET `/accounts`
 Returns all registered accounts with calculated ledger balances.
 
-- **Success Response (200 OK)**:
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "id": "uuid",
-        "bankName": "HDFC Bank",
-        "accountNickname": "Primary Salary",
-        "lastFourDigits": "4421",
-        "accountType": "SAVINGS",
-        "openingBalancePaise": "5000000",
-        "openingBalanceFormatted": "₹50,000.00",
-        "currentBalancePaise": "7500000",
-        "currentBalanceFormatted": "₹75,000.00",
-        "totalDebitsPaise": "3500000",
-        "totalCreditsPaise": "1000000",
-        "currency": "INR",
-        "status": "ACTIVE",
-        "notes": "Main salary checking account",
-        "createdAt": "2026-11-09T10:00:00.000Z"
-      }
-    ]
-  }
-  ```
-
 ---
 
 ### 2.2 POST `/accounts`
-Creates a new account and posts opening ledger entries if opening balance > 0.
-
-- **Request Body**:
-  ```json
-  {
-    "bankName": "State Bank of India",
-    "accountNickname": "Emergency Reserve",
-    "lastFourDigits": "1234",
-    "accountType": "SAVINGS",
-    "openingBalance": "100000.00",
-    "notes": "Liquid emergency buffer"
-  }
-  ```
-- **Success Response (201 Created)**
+Creates a new account and posts opening balance ledger entries if opening balance > 0.
 
 ---
 
@@ -145,63 +68,159 @@ Retrieves single account details with recent transactions and ledger sum.
 
 ---
 
-### 2.4 PATCH `/accounts/:id`
+### 2.4 GET `/accounts/:id/reconcile`
+Verifies that all ledger entries for the account are balanced (Debits === Credits) and flags any imbalances.
+
+---
+
+### 2.5 PATCH `/accounts/:id`
 Updates account nickname, notes, last four digits, or status.
 
 ---
 
-### 2.5 POST `/accounts/:id/deactivate`
+### 2.6 POST `/accounts/:id/deactivate`
 Transitions account status to `INACTIVE`.
 
 ---
 
-### 2.6 POST `/accounts/:id/close`
+### 2.7 POST `/accounts/:id/close`
 Transitions account status to `CLOSED`.
 
 ---
 
-## 3. Financial Dashboard Endpoints
+## 3. Financial Transactions Endpoints (Phase 2)
 
-### 3.1 GET `/dashboard/overview`
-Aggregates real-time financial metrics across all accounts, investments, liabilities, and monthly cash flow.
+### 3.1 GET `/transactions`
+Lists transactions with filters and pagination.
 
+- **Query Parameters**:
+  - `page` (default 1)
+  - `limit` (default 20, max 100)
+  - `accountId` (UUID)
+  - `categoryId` (UUID)
+  - `type` (`EXPENSE`, `INCOME`, `INTERNAL_TRANSFER`, `REFUND`, `ADJUSTMENT`)
+  - `direction` (`DEBIT`, `CREDIT`)
+  - `startDate`, `endDate` (ISO dates)
+  - `search` (matches description, merchant, or reference number)
 - **Success Response (200 OK)**:
   ```json
   {
     "success": true,
     "data": {
-      "netWorth": {
-        "paise": "150000000",
-        "formatted": "₹15,00,000.00"
-      },
-      "totalAssets": {
-        "paise": "180000000",
-        "formatted": "₹18,00,000.00",
-        "breakdown": {
-          "bankBalance": "₹8,00,000.00",
-          "cashBalance": "₹25,000.00",
-          "investments": "₹6,00,000.00",
-          "fixedDeposits": "₹2,50,000.00",
-          "otherAssets": "₹1,25,000.00"
+      "items": [
+        {
+          "id": "uuid",
+          "accountNickname": "Primary Salary",
+          "bankName": "HDFC Bank",
+          "amountPaise": "125000",
+          "amountFormatted": "₹1,250.00",
+          "direction": "CREDIT",
+          "type": "EXPENSE",
+          "description": "Swiggy food order",
+          "merchant": "Swiggy",
+          "categoryName": "Food & Dining",
+          "paymentMethod": "UPI",
+          "referenceNumber": "UPI/33214/SWIGGY",
+          "isReversal": false,
+          "transactionDate": "2026-11-09T10:00:00.000Z"
         }
-      },
-      "totalLiabilities": {
-        "paise": "30000000",
-        "formatted": "₹3,00,000.00",
-        "breakdown": {
-          "loans": "₹2,80,000.00",
-          "creditCards": "₹20,000.00"
-        }
-      },
-      "cashFlow": {
-        "monthName": "November 2026",
-        "incomeFormatted": "₹1,20,000.00",
-        "expenseFormatted": "₹45,000.00",
-        "savingsFormatted": "₹75,000.00",
-        "savingsRatePercentage": 62.5
-      },
-      "accounts": [...],
-      "recentTransactions": [...]
+      ],
+      "pagination": {
+        "totalCount": 42,
+        "page": 1,
+        "limit": 20,
+        "totalPages": 3,
+        "hasMore": true
+      }
     }
   }
   ```
+
+---
+
+### 3.2 POST `/transactions`
+Records a transaction and immediately posts balancing double-entry ledger entries.
+
+- **Duplicate Prevention**: Rejects duplicate references and same-day identical account/amount/direction collisions.
+- **Request Body**:
+  ```json
+  {
+    "accountId": "uuid-account",
+    "amount": "1250.00",
+    "direction": "CREDIT",
+    "type": "EXPENSE",
+    "description": "Swiggy food order",
+    "merchant": "Swiggy",
+    "categoryId": "uuid-category",
+    "paymentMethod": "UPI",
+    "referenceNumber": "UPI/33214/SWIGGY",
+    "transactionDate": "2026-11-09"
+  }
+  ```
+- **Success Response (201 Created)**
+
+---
+
+### 3.3 GET `/transactions/:id`
+Retrieves a transaction with its full balanced ledger entries.
+
+---
+
+### 3.4 PATCH `/transactions/:id`
+Updates descriptive metadata (description, merchant, category, notes, status). Financial amounts are immutable to preserve audit integrity.
+
+---
+
+### 3.5 POST `/transactions/:id/reverse`
+Controlled audit reversal. Financial transactions are never silently deleted.
+
+- **Request Body**:
+  ```json
+  {
+    "reason": "Duplicate transaction reported by bank"
+  }
+  ```
+- **Action**: Posts opposite balanced ledger entries, marks original as reversed, and records audit trail.
+
+---
+
+## 4. Internal Transfers Endpoints (Phase 2)
+
+### 4.1 POST `/transfers`
+Executes an atomic transfer between two accounts (e.g. HDFC -> SBI, or Bank -> Cash wallet).
+
+- **Double-Entry Invariant**: Total net worth is completely unchanged! Does not count as income or expense.
+- **Request Body**:
+  ```json
+  {
+    "sourceAccountId": "uuid-hdfc",
+    "destinationAccountId": "uuid-sbi",
+    "amount": "50000.00",
+    "fee": "0.00",
+    "transferDate": "2026-11-09",
+    "referenceNumber": "IMPS2026110901",
+    "notes": "Monthly emergency fund allocation"
+  }
+  ```
+- **Success Response (201 Created)**
+
+---
+
+### 4.2 GET `/transfers`
+Lists all executed internal transfers with source and destination details.
+
+---
+
+## 5. Category Management Endpoints (Phase 2)
+
+- `GET /categories` - List all user categories (optionally filtered by `?type=EXPENSE|INCOME`).
+- `POST /categories` - Create custom category with icon and hex color.
+- `PATCH /categories/:id` - Update category name, color, or icon.
+- `DELETE /categories/:id` - Delete category (protected against deleting categories with active transactions).
+
+---
+
+## 6. Financial Dashboard Endpoints
+
+### 6.1 GET `/dashboard/overview`
+Aggregates real-time financial metrics across all accounts, investments, liabilities, and monthly cash flow.

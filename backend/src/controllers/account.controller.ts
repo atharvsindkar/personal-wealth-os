@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../types/index.js';
 import { createAccountSchema, updateAccountSchema } from '../validations/account.validation.js';
 import * as accountService from '../services/account.service.js';
+import { reconcileAccount as reconcileService } from '../services/reconciliation.service.js';
 import { AccountStatus } from '@prisma/client';
 
 export async function listAccounts(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -17,6 +18,14 @@ export async function getAccount(req: AuthenticatedRequest, res: Response): Prom
   res.status(200).json({
     success: true,
     data: account,
+  });
+}
+
+export async function reconcileAccount(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const result = await reconcileService(req.user!.id, req.params.id);
+  res.status(200).json({
+    success: true,
+    data: result,
   });
 }
 

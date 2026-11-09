@@ -24,7 +24,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const navItems = [
     { name: 'Dashboard', path: '/', icon: LayoutDashboard },
     { name: 'Bank Accounts', path: '/accounts', icon: Landmark },
-    { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight, badge: 'Phase 2' },
+    { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight },
     { name: 'Investments & Gold', path: '/investments', icon: TrendingUp, badge: 'Phase 5' },
     { name: 'Reports & Analytics', path: '/analytics', icon: PieChart, badge: 'Phase 6' },
     { name: 'Settings', path: '/settings', icon: Settings },

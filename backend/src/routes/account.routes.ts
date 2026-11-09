@@ -10,6 +10,7 @@ router.use(requireAuth);
 router.get('/', asyncHandler(accountController.listAccounts as any));
 router.post('/', asyncHandler(accountController.createAccount as any));
 router.get('/:id', asyncHandler(accountController.getAccount as any));
+router.get('/:id/reconcile', asyncHandler(accountController.reconcileAccount as any));
 router.patch('/:id', asyncHandler(accountController.updateAccount as any));
 router.post('/:id/deactivate', asyncHandler(accountController.deactivateAccount as any));
 router.post('/:id/close', asyncHandler(accountController.closeAccount as any));
