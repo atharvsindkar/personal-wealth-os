@@ -159,3 +159,51 @@ export interface DashboardOverview {
     status: string;
   }[];
 }
+
+export interface StatementPreviewRow {
+  index: number;
+  date: string;
+  description: string;
+  referenceNumber: string | null;
+  direction: 'DEBIT' | 'CREDIT';
+  amountPaise: string;
+  amountFormatted: string;
+  suggestedCategoryId: string | null;
+  suggestedCategoryName: string;
+  isDuplicate: boolean;
+  duplicateReason?: string;
+  existingTransactionId?: string;
+}
+
+export interface StatementPreviewData {
+  importId: string;
+  fileName: string;
+  detectedBank: string;
+  account: {
+    id: string;
+    bankName: string;
+    accountNickname: string;
+    accountNumberMasked?: string;
+  };
+  summary: {
+    totalRows: number;
+    newRows: number;
+    duplicateRows: number;
+    totalDebitFormatted: string;
+    totalCreditFormatted: string;
+  };
+  rows: StatementPreviewRow[];
+}
+
+export interface StatementImportHistoryItem {
+  id: string;
+  fileName: string;
+  fileFormat: string;
+  accountNickname: string;
+  bankName: string;
+  totalRows: number;
+  importedRows: number;
+  duplicateRows: number;
+  status: 'PENDING' | 'PARSED' | 'COMPLETED' | 'FAILED';
+  createdAt: string;
+}

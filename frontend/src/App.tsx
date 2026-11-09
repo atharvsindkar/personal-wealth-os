@@ -8,6 +8,7 @@ import { AccountsPage } from './pages/AccountsPage';
 import { LoginPage } from './pages/LoginPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TransactionsPage } from './pages/TransactionsPage';
+import { StatementImportPage } from './pages/StatementImportPage';
 import { InvestmentsPage } from './pages/InvestmentsPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { Loader2 } from 'lucide-react';
@@ -82,6 +83,7 @@ export const App: React.FC = () => {
               <Route index element={<DashboardPage />} />
               <Route path="accounts" element={<AccountsPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
+              <Route path="imports" element={<StatementImportPage />} />
               <Route path="investments" element={<InvestmentsPage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="settings" element={<SettingsPage />} />
