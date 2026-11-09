@@ -1,6 +1,6 @@
 # Personal Wealth OS — Implementation Progress
 
-## Project Status: PHASE 4 COMPLETED & TESTED ✅
+## Project Status: PHASE 5 COMPLETED & TESTED ✅
 
 Last Updated: 2026-11-09
 
@@ -67,11 +67,23 @@ Last Updated: 2026-11-09
 
 ---
 
-### Phase 5: Wealth Management Modules (NEXT MILESTONE)
-- [ ] Gold Asset tracking (grams, karat purity, purchase price, current value)
-- [ ] Fixed Deposits tracking (principal, rate, compounding, maturity date, accrued interest)
-- [ ] Equity & Mutual Funds portfolio (holdings, units, NAV, allocation breakdown)
-- [ ] Loans & Liabilities (principal, EMI schedule, interest rate, amortization)
+### Phase 5: Wealth Management Modules (COMPLETED & TESTED ✅)
+- [x] Gold Asset tracking with grams, karat purity (24K, 22K, 18K), purchase price, current value, return % & price per gram
+- [x] Fixed Deposits engine with compounding rules (Quarterly, Monthly, Half-Yearly, Annual), tenure progress bar, maturity schedules & daily accrued interest calculator
+- [x] Equity & Mutual Funds portfolio manager with units, weighted-average buy price calculation, live valuation updates, and BUY/SELL order journaling
+- [x] Loans & Liabilities tracking with original principal, remaining debt, interest rate, monthly EMI, and payoff progress
+- [x] Unified Wealth Overview API (`GET /wealth/overview`) calculating accurate asset allocation percentages across all asset classes
+- [x] Interactive Multi-Tab Wealth Dashboard (`InvestmentsPage.tsx` with Recharts allocation donut, metrics cards, and modals for creating/updating holdings)
+- [x] Vitest test suite expanded to 39 tests (`wealth-engine.test.ts` passing all compounding, gold pricing, unit averaging, and loan repayment test cases)
+
+---
+
+### Phase 6: Financial Analytics & Reports (NEXT MILESTONE)
+- [ ] Net worth historical curve & asset growth trends
+- [ ] Monthly income vs expense cash flow analytics
+- [ ] Category-wise spend breakdown with Recharts visual charts
+- [ ] CSV & Excel transaction & statement export
+- [ ] End-of-month financial summary generation
 - [ ] Duplicate detection with existing SMS/UPI transactions
 - [ ] Controlled import confirmation workflow
 

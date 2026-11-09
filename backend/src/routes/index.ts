@@ -7,6 +7,7 @@ import categoryRoutes from './category.routes.js';
 import transferRoutes from './transfer.routes.js';
 import mobileRoutes from './mobile.routes.js';
 import importRoutes from './import.routes.js';
+import wealthRoutes from './wealth.routes.js';
 
 const router = Router();
 
@@ -27,5 +28,6 @@ router.use('/categories', categoryRoutes);
 router.use('/transfers', transferRoutes);
 router.use('/mobile', mobileRoutes);
 router.use('/imports', importRoutes);
+router.use('/wealth', wealthRoutes);
 
 export default router;

@@ -207,3 +207,161 @@ export interface StatementImportHistoryItem {
   status: 'PENDING' | 'PARSED' | 'COMPLETED' | 'FAILED';
   createdAt: string;
 }
+
+export type AssetType = 'GOLD' | 'PROPERTY' | 'VEHICLE' | 'ELECTRONICS' | 'OTHER';
+export type InvestmentTypeEnum = 'STOCK' | 'MUTUAL_FUND' | 'ETF' | 'OTHER';
+export type CompoundingFrequency = 'MONTHLY' | 'QUARTERLY' | 'HALF_YEARLY' | 'ANNUALLY' | 'AT_MATURITY';
+export type FDStatus = 'ACTIVE' | 'MATURED' | 'CLOSED' | 'BROKEN';
+export type LiabilityTypeEnum = 'PERSONAL_LOAN' | 'HOME_LOAN' | 'VEHICLE_LOAN' | 'CREDIT_CARD' | 'BORROWED_MONEY' | 'OTHER';
+
+export interface AssetItem {
+  id: string;
+  name: string;
+  type: AssetType;
+  purchaseDate: string;
+  purchasePricePaise: string;
+  purchasePriceFormatted: string;
+  currentValuationPaise: string;
+  currentValuationFormatted: string;
+  gainLossPaise: string;
+  gainLossFormatted: string;
+  returnPercentage: number;
+  goldWeightGrams?: number | null;
+  goldPurityKarat?: number | null;
+  pricePerGramFormatted?: string | null;
+  notes?: string | null;
+  valuationHistory: {
+    id: string;
+    valuationPaise: string;
+    valuationFormatted: string;
+    valuationDate: string;
+    notes?: string;
+  }[];
+}
+
+export interface FixedDepositItem {
+  id: string;
+  bankName: string;
+  fdNumber?: string | null;
+  bankAccount?: { id: string; nickname: string; bankName: string } | null;
+  principalPaise: string;
+  principalFormatted: string;
+  interestRate: number;
+  compoundingFrequency: CompoundingFrequency;
+  startDate: string;
+  maturityDate: string;
+  maturityAmountPaise: string;
+  maturityAmountFormatted: string;
+  totalInterestPaise: string;
+  totalInterestFormatted: string;
+  accruedInterestPaise: string;
+  accruedInterestFormatted: string;
+  accruedValuePaise: string;
+  accruedValueFormatted: string;
+  progressPercentage: number;
+  elapsedDays: number;
+  totalTenureDays: number;
+  status: FDStatus;
+  notes?: string | null;
+}
+
+export interface InvestmentItem {
+  id: string;
+  name: string;
+  symbol?: string | null;
+  type: InvestmentTypeEnum;
+  units: number;
+  averageBuyPricePaise: string;
+  averageBuyPriceFormatted: string;
+  totalInvestedPaise: string;
+  totalInvestedFormatted: string;
+  currentValuationPaise: string;
+  currentValuationFormatted: string;
+  gainLossPaise: string;
+  gainLossFormatted: string;
+  returnPercentage: number;
+  notes?: string | null;
+  transactions: {
+    id: string;
+    type: string;
+    units: number;
+    unitPricePaise: string;
+    unitPriceFormatted: string;
+    totalAmountPaise: string;
+    totalAmountFormatted: string;
+    transactionDate: string;
+    notes?: string;
+  }[];
+}
+
+export interface LiabilityItem {
+  id: string;
+  lender: string;
+  type: LiabilityTypeEnum;
+  originalPrincipalPaise: string;
+  originalPrincipalFormatted: string;
+  currentOutstandingPaise: string;
+  currentOutstandingFormatted: string;
+  paidOffPaise: string;
+  paidOffFormatted: string;
+  payoffPercentage: number;
+  interestRate: number;
+  emiPaise?: string | null;
+  emiFormatted?: string | null;
+  startDate: string;
+  endDate?: string | null;
+  dueDayOfMonth?: number | null;
+  notes?: string | null;
+  payments: {
+    id: string;
+    principalPaise: string;
+    principalFormatted: string;
+    interestPaise: string;
+    interestFormatted: string;
+    totalPaymentPaise: string;
+    totalPaymentFormatted: string;
+    paymentDate: string;
+    notes?: string;
+  }[];
+}
+
+export interface WealthOverviewData {
+  netWorth: { paise: string; formatted: string };
+  grossAssets: { paise: string; formatted: string };
+  totalLiabilities: { paise: string; formatted: string };
+  goldSummary: {
+    totalGrams: number;
+    valuationPaise: string;
+    valuationFormatted: string;
+    holdingsCount: number;
+  };
+  investmentSummary: {
+    investedPaise: string;
+    investedFormatted: string;
+    valuationPaise: string;
+    valuationFormatted: string;
+    gainLossPaise: string;
+    gainLossFormatted: string;
+    holdingsCount: number;
+  };
+  fdSummary: {
+    principalPaise: string;
+    principalFormatted: string;
+    accruedInterestPaise: string;
+    accruedInterestFormatted: string;
+    totalValuePaise: string;
+    totalValueFormatted: string;
+    activeCount: number;
+  };
+  liabilitySummary: {
+    totalOutstandingPaise: string;
+    totalOutstandingFormatted: string;
+    activeLoansCount: number;
+  };
+  allocation: {
+    category: string;
+    valuePaise: string;
+    valueFormatted: string;
+    percentage: number;
+  }[];
+}

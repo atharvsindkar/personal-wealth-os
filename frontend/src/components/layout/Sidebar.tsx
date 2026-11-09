@@ -27,7 +27,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
     { name: 'Bank Accounts', path: '/accounts', icon: Landmark },
     { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight },
     { name: 'Statement Import', path: '/imports', icon: FileSpreadsheet },
-    { name: 'Investments & Gold', path: '/investments', icon: TrendingUp, badge: 'Phase 5' },
+    { name: 'Investments & Wealth', path: '/investments', icon: TrendingUp },
     { name: 'Reports & Analytics', path: '/analytics', icon: PieChart, badge: 'Phase 6' },
     { name: 'Settings', path: '/settings', icon: Settings },
   ];
