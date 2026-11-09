@@ -1,25 +1,60 @@
+# Dependencies
 node_modules/
+.pnp
+.pnp.js
+
+# Production Builds
 dist/
 build/
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER COMMIT)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Logs
+logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+
+# OS Files
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# IDE & Editors
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
 # Prisma
 dev.db
 dev.db-journal
 
-# Testing
-coverage/
-
-# Android
-.gradle/
-local.properties
+# Android Native App
+android/.gradle/
+android/local.properties
+android/.idea/
+android/build/
+android/app/build/
+android/captures/
 *.apk
 *.aab
+*.keystore
+*.jks
