@@ -365,3 +365,47 @@ export interface WealthOverviewData {
     percentage: number;
   }[];
 }
+
+export interface MonthlyCashFlowItem {
+  monthLabel: string;
+  year: number;
+  monthIndex: number;
+  incomePaise: string;
+  incomeFormatted: string;
+  expensePaise: string;
+  expenseFormatted: string;
+  savingsPaise: string;
+  savingsFormatted: string;
+  savingsRatePercentage: number;
+}
+
+export interface NetWorthTrendItem {
+  monthLabel: string;
+  date: string;
+  netWorthPaise: string;
+  netWorthFormatted: string;
+  grossAssetsPaise: string;
+  grossAssetsFormatted: string;
+  liabilitiesPaise: string;
+  liabilitiesFormatted: string;
+}
+
+export interface CategoryBreakdownItem {
+  categoryId: string | null;
+  categoryName: string;
+  icon?: string | null;
+  color?: string | null;
+  totalPaise: string;
+  totalFormatted: string;
+  percentage: number;
+  transactionCount: number;
+}
+
+export interface PaymentMethodBreakdownItem {
+  paymentMethod: string;
+  totalDebitPaise: string;
+  totalDebitFormatted: string;
+  totalCreditPaise: string;
+  totalCreditFormatted: string;
+  transactionCount: number;
+}

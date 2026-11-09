@@ -22,13 +22,20 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const { user, logout, isDarkMode, toggleDarkMode } = useAuth();
 
-  const navItems = [
+  interface NavItem {
+    name: string;
+    path: string;
+    icon: any;
+    badge?: string;
+  }
+
+  const navItems: NavItem[] = [
     { name: 'Dashboard', path: '/', icon: LayoutDashboard },
     { name: 'Bank Accounts', path: '/accounts', icon: Landmark },
     { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight },
     { name: 'Statement Import', path: '/imports', icon: FileSpreadsheet },
     { name: 'Investments & Wealth', path: '/investments', icon: TrendingUp },
-    { name: 'Reports & Analytics', path: '/analytics', icon: PieChart, badge: 'Phase 6' },
+    { name: 'Reports & Analytics', path: '/analytics', icon: PieChart },
     { name: 'Settings', path: '/settings', icon: Settings },
   ];
 

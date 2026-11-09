@@ -8,6 +8,7 @@ import transferRoutes from './transfer.routes.js';
 import mobileRoutes from './mobile.routes.js';
 import importRoutes from './import.routes.js';
 import wealthRoutes from './wealth.routes.js';
+import analyticsRoutes from './analytics.routes.js';
 
 const router = Router();
 
@@ -29,5 +30,6 @@ router.use('/transfers', transferRoutes);
 router.use('/mobile', mobileRoutes);
 router.use('/imports', importRoutes);
 router.use('/wealth', wealthRoutes);
+router.use('/analytics', analyticsRoutes);
 
 export default router;
