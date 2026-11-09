@@ -1,0 +1,444 @@
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  TrendingUp,
+  Landmark,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Wallet,
+  PiggyBank,
+  RefreshCw,
+  Plus,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { api } from '../api/client';
+import { DashboardOverview } from '../types';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from 'recharts';
+
+export const DashboardPage: React.FC = () => {
+  const { data, isLoading, isError, refetch, isRefetching } = useQuery<DashboardOverview>({
+    queryKey: ['dashboard-overview'],
+    queryFn: async () => {
+      const res = await api.get('/dashboard/overview');
+      return res.data.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-40 bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark rounded-2xl" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="h-32 bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark rounded-xl" />
+          <div className="h-32 bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark rounded-xl" />
+          <div className="h-32 bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="p-8 text-center bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl">
+        <p className="text-secondaryText-light dark:text-secondaryText-dark mb-4">
+          Failed to load financial overview.
+        </p>
+        <button
+          onClick={() => refetch()}
+          className="px-4 py-2 bg-accent text-white rounded-lg text-xs font-medium"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  const cashFlowChartData = [
+    {
+      name: data.cashFlow.monthName,
+      Income: Number(data.cashFlow.incomePaise) / 100,
+      Expenses: Number(data.cashFlow.expensePaise) / 100,
+      Savings: Number(data.cashFlow.savingsPaise) / 100,
+    },
+  ];
+
+  return (
+    <div className="space-y-8 pb-12">
+      {/* Top Header Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="text-xs uppercase font-mono tracking-wider text-secondaryText-light dark:text-secondaryText-dark">
+            Portfolio Balance
+          </span>
+          <h2 className="text-2xl font-bold tracking-tight text-primaryText-light dark:text-primaryText-dark">
+            Financial Dashboard
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => refetch()}
+            disabled={isRefetching}
+            className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark hover:text-primaryText-light dark:hover:text-primaryText-dark bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-lg transition-all"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefetching ? 'animate-spin' : ''}`} />
+            <span>Sync</span>
+          </button>
+          <Link
+            to="/accounts"
+            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-accent dark:bg-white dark:text-black hover:opacity-90 rounded-lg shadow-subtle transition-all"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Account</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Hero Net Worth Card */}
+      <div className="p-8 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl shadow-subtle relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-50/40 dark:bg-blue-950/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-secondaryText-light dark:text-secondaryText-dark">
+                Total Net Worth
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-mono">
+                Real-time Ledger
+              </span>
+            </div>
+            <div className="text-4xl sm:text-5xl font-bold tracking-tight text-primaryText-light dark:text-primaryText-dark font-sans">
+              {data.netWorth.formatted}
+            </div>
+            <p className="mt-2 text-xs text-secondaryText-light dark:text-secondaryText-dark">
+              Calculated across all verified liquid bank accounts, cash, investments and liabilities.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 sm:gap-8 pt-4 md:pt-0 border-t md:border-t-0 border-border-light dark:border-border-dark">
+            <div>
+              <span className="block text-[11px] text-secondaryText-light dark:text-secondaryText-dark mb-0.5 font-medium">
+                Total Assets
+              </span>
+              <span className="text-base font-semibold text-positive">
+                {data.totalAssets.formatted}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[11px] text-secondaryText-light dark:text-secondaryText-dark mb-0.5 font-medium">
+                Total Liabilities
+              </span>
+              <span className="text-base font-semibold text-negative">
+                {data.totalLiabilities.formatted}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Monthly Cash Flow Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="p-5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark">
+              Monthly Income
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+              <ArrowDownLeft className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-primaryText-light dark:text-primaryText-dark">
+              {data.cashFlow.incomeFormatted}
+            </div>
+            <span className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+              For {data.cashFlow.monthName}
+            </span>
+          </div>
+        </div>
+
+        <div className="p-5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark">
+              Monthly Expenses
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/30 flex items-center justify-center text-red-600 dark:text-red-400">
+              <ArrowUpRight className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-primaryText-light dark:text-primaryText-dark">
+              {data.cashFlow.expenseFormatted}
+            </div>
+            <span className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+              Current billing period
+            </span>
+          </div>
+        </div>
+
+        <div className="p-5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark">
+              Net Savings
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+              <PiggyBank className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-primaryText-light dark:text-primaryText-dark">
+              {data.cashFlow.savingsFormatted}
+            </div>
+            <div className="flex items-center gap-2 mt-1">
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-mono font-medium">
+                {data.cashFlow.savingsRatePercentage.toFixed(1)}% Rate
+              </span>
+              <span className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+                Saved this month
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Account Balances Grid */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Landmark className="w-4 h-4 text-secondaryText-light dark:text-secondaryText-dark" />
+            <h3 className="text-sm font-semibold text-primaryText-light dark:text-primaryText-dark uppercase tracking-wider">
+              Bank & Cash Accounts
+            </h3>
+          </div>
+          <Link
+            to="/accounts"
+            className="text-xs text-secondaryText-light dark:text-secondaryText-dark hover:text-primaryText-light dark:hover:text-primaryText-dark underline underline-offset-4"
+          >
+            Manage Accounts
+          </Link>
+        </div>
+
+        {data.accounts.length === 0 ? (
+          <div className="p-6 text-center bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl">
+            <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark">
+              No bank accounts configured yet.
+            </p>
+            <Link
+              to="/accounts"
+              className="mt-2 inline-flex items-center gap-1 text-xs text-accent dark:text-accent-dark font-medium underline"
+            >
+              Add your first account
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {data.accounts.map((acc) => (
+              <div
+                key={acc.id}
+                className="p-5 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle hover:border-gray-300 dark:hover:border-gray-700 transition-all flex flex-col justify-between"
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h4 className="text-sm font-semibold text-primaryText-light dark:text-primaryText-dark">
+                      {acc.accountNickname}
+                    </h4>
+                    <p className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+                      {acc.bankName} {acc.lastFourDigits ? `•• ${acc.lastFourDigits}` : ''}
+                    </p>
+                  </div>
+                  <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark text-secondaryText-light dark:text-secondaryText-dark">
+                    {acc.accountType}
+                  </span>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-border-light dark:border-border-dark flex items-baseline justify-between">
+                  <span className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+                    Current Balance
+                  </span>
+                  <span className="text-base font-bold text-primaryText-light dark:text-primaryText-dark">
+                    {acc.currentBalanceFormatted}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Cash Flow Chart & Asset Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 p-6 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-sm font-semibold text-primaryText-light dark:text-primaryText-dark">
+                Cash Flow Overview
+              </h3>
+              <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark">
+                Monthly income vs expenditure
+              </p>
+            </div>
+            <span className="text-xs font-mono text-secondaryText-light dark:text-secondaryText-dark">
+              {data.cashFlow.monthName}
+            </span>
+          </div>
+
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cashFlowChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip
+                  formatter={(val: number) => `₹${val.toLocaleString('en-IN')}`}
+                  contentStyle={{
+                    backgroundColor: '#1E293B',
+                    borderRadius: '8px',
+                    color: '#FFF',
+                    fontSize: '12px',
+                    border: 'none',
+                  }}
+                />
+                <Bar dataKey="Income" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={45} />
+                <Bar dataKey="Expenses" fill="#EF4444" radius={[4, 4, 0, 0]} maxBarSize={45} />
+                <Bar dataKey="Savings" fill="#3B82F6" radius={[4, 4, 0, 0]} maxBarSize={45} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Asset Breakdown Card */}
+        <div className="p-6 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle flex flex-col justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-primaryText-light dark:text-primaryText-dark mb-1">
+              Asset Allocation
+            </h3>
+            <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark mb-4">
+              Holdings across financial instruments
+            </p>
+
+            <div className="space-y-3">
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-secondaryText-light dark:text-secondaryText-dark flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                  Bank Accounts
+                </span>
+                <span className="font-semibold">{data.totalAssets.breakdown.bankBalance}</span>
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-secondaryText-light dark:text-secondaryText-dark flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  Cash in Hand
+                </span>
+                <span className="font-semibold">{data.totalAssets.breakdown.cashBalance}</span>
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-secondaryText-light dark:text-secondaryText-dark flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                  Fixed Deposits
+                </span>
+                <span className="font-semibold">{data.totalAssets.breakdown.fixedDeposits}</span>
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-secondaryText-light dark:text-secondaryText-dark flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                  Investments
+                </span>
+                <span className="font-semibold">{data.totalAssets.breakdown.investments}</span>
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-secondaryText-light dark:text-secondaryText-dark flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                  Other Assets (Gold/Property)
+                </span>
+                <span className="font-semibold">{data.totalAssets.breakdown.otherAssets}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-border-light dark:border-border-dark flex justify-between items-center">
+            <span className="text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark">
+              Gross Assets
+            </span>
+            <span className="text-sm font-bold text-primaryText-light dark:text-primaryText-dark">
+              {data.totalAssets.formatted}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Activity Table */}
+      <div className="p-6 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-primaryText-light dark:text-primaryText-dark">
+            Recent Transactions
+          </h3>
+          <span className="text-xs text-secondaryText-light dark:text-secondaryText-dark">
+            {data.recentTransactions.length} recorded
+          </span>
+        </div>
+
+        {data.recentTransactions.length === 0 ? (
+          <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark py-6 text-center">
+            No transactions detected yet. Transactions recorded manually, via SMS, or imported from statements will appear here.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-border-light dark:border-border-dark text-secondaryText-light dark:text-secondaryText-dark">
+                  <th className="pb-3 font-medium">Description</th>
+                  <th className="pb-3 font-medium">Account</th>
+                  <th className="pb-3 font-medium">Category</th>
+                  <th className="pb-3 font-medium">Date</th>
+                  <th className="pb-3 font-medium text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-light dark:divide-border-dark">
+                {data.recentTransactions.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-surfaceSubtle-light/40 dark:hover:bg-surfaceSubtle-dark/40 transition-colors">
+                    <td className="py-3 font-medium text-primaryText-light dark:text-primaryText-dark">
+                      {tx.description}
+                      {tx.merchant && (
+                        <span className="block text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+                          {tx.merchant}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 text-secondaryText-light dark:text-secondaryText-dark">
+                      {tx.accountNickname}
+                    </td>
+                    <td className="py-3 text-secondaryText-light dark:text-secondaryText-dark">
+                      {tx.categoryName}
+                    </td>
+                    <td className="py-3 text-secondaryText-light dark:text-secondaryText-dark">
+                      {new Date(tx.transactionDate).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                    </td>
+                    <td
+                      className={`py-3 text-right font-semibold ${
+                        tx.direction === 'DEBIT' ? 'text-negative' : 'text-positive'
+                      }`}
+                    >
+                      {tx.direction === 'DEBIT' ? '-' : '+'}
+                      {tx.amountFormatted}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

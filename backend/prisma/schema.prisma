@@ -1,0 +1,579 @@
+// Personal Wealth OS - Database Schema
+// Optimized for PostgreSQL (Neon Free Tier & Local Dev)
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -------------------------------------------------------------
+// ENUMS
+// -------------------------------------------------------------
+
+enum AccountType {
+  SAVINGS
+  CURRENT
+  SALARY
+  CASH
+  CREDIT_CARD
+  OTHER
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  CLOSED
+}
+
+enum TransactionDirection {
+  DEBIT
+  CREDIT
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  INTERNAL_TRANSFER
+  REFUND
+  INVESTMENT
+  LOAN_REPAYMENT
+  ASSET_PURCHASE
+  ASSET_SALE
+  INTEREST_RECEIVED
+  BANK_CHARGES
+  ADJUSTMENT
+}
+
+enum PaymentMethod {
+  UPI
+  NET_BANKING
+  DEBIT_CARD
+  CREDIT_CARD
+  CASH
+  CHEQUE
+  NEFT_RTGS
+  OTHER
+}
+
+enum TransactionSourceType {
+  MANUAL
+  BANK_SMS
+  UPI_NOTIFICATION
+  BANK_STATEMENT
+  ACCOUNT_AGGREGATOR
+}
+
+enum TransactionStatus {
+  DETECTED
+  NEEDS_REVIEW
+  MATCHED
+  VERIFIED
+  REJECTED
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum AssetType {
+  GOLD
+  PROPERTY
+  VEHICLE
+  ELECTRONICS
+  OTHER
+}
+
+enum InvestmentType {
+  STOCK
+  MUTUAL_FUND
+  ETF
+  OTHER
+}
+
+enum CompoundingFrequency {
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  ANNUALLY
+  AT_MATURITY
+}
+
+enum FDStatus {
+  ACTIVE
+  MATURED
+  CLOSED
+  BROKEN
+}
+
+enum LiabilityType {
+  PERSONAL_LOAN
+  HOME_LOAN
+  VEHICLE_LOAN
+  CREDIT_CARD
+  BORROWED_MONEY
+  OTHER
+}
+
+enum ImportStatus {
+  PENDING
+  PARSED
+  CONFIRMED
+  FAILED
+}
+
+// -------------------------------------------------------------
+// CORE AUTHENTICATION & USERS
+// -------------------------------------------------------------
+
+model User {
+  id                   String                 @id @default(uuid())
+  email                String                 @unique
+  name                 String
+  passwordHash         String
+  isLocked             Boolean                @default(false)
+  failedLoginAttempts  Int                    @default(0)
+  lastLoginAt          DateTime?
+  sessions             Session[]
+  bankAccounts         BankAccount[]
+  categories           Category[]
+  transactions         FinancialTransaction[]
+  transfers            Transfer[]
+  assets               Asset[]
+  investments          Investment[]
+  fixedDeposits        FixedDeposit[]
+  liabilities          Liability[]
+  statementImports     StatementImport[]
+  devices              Device[]
+  appSettings          AppSetting[]
+  auditLogs            AuditLog[]
+  budgets              Budget[]
+  recurringTxs         RecurringTransaction[]
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  @@map("users")
+}
+
+model Session {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+  lastActiveAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("sessions")
+}
+
+// -------------------------------------------------------------
+// BANK ACCOUNTS & LEDGER
+// -------------------------------------------------------------
+
+model BankAccount {
+  id                 String                 @id @default(uuid())
+  userId             String
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankName           String
+  accountNickname    String
+  lastFourDigits     String?
+  accountType        AccountType            @default(SAVINGS)
+  openingBalancePaise BigInt                 @default(0)
+  openingBalanceDate DateTime               @default(now())
+  currency           String                 @default("INR")
+  status             AccountStatus          @default(ACTIVE)
+  notes              String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  transactions       FinancialTransaction[]
+  ledgerEntries      LedgerEntry[]
+  transfersFrom      Transfer[]             @relation("SourceTransfers")
+  transfersTo        Transfer[]             @relation("DestinationTransfers")
+  fixedDeposits      FixedDeposit[]
+  statementImports   StatementImport[]
+  recurringTxs       RecurringTransaction[]
+
+  @@index([userId])
+  @@map("bank_accounts")
+}
+
+model Category {
+  id             String                 @id @default(uuid())
+  userId         String
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  type           CategoryType           @default(EXPENSE)
+  icon           String?
+  color          String?
+  parentCategoryId String?
+  parentCategory Category?              @relation("CategoryHierarchy", fields: [parentCategoryId], references: [id], onDelete: SetNull)
+  subCategories  Category[]             @relation("CategoryHierarchy")
+  isDefault      Boolean                @default(false)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  transactions   FinancialTransaction[]
+  ledgerEntries  LedgerEntry[]
+  budgets        Budget[]
+  recurringTxs   RecurringTransaction[]
+
+  @@unique([userId, name, type])
+  @@index([userId])
+  @@map("categories")
+}
+
+model FinancialTransaction {
+  id                    String                @id @default(uuid())
+  userId                String
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  account               BankAccount           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  amountPaise           BigInt
+  direction             TransactionDirection
+  type                  TransactionType
+  transactionDate       DateTime
+  description           String
+  merchant              String?
+  categoryId            String?
+  category              Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  paymentMethod         PaymentMethod         @default(UPI)
+  referenceNumber       String?
+  source                TransactionSourceType @default(MANUAL)
+  status                TransactionStatus     @default(VERIFIED)
+  isReversal            Boolean               @default(false)
+  reversedTransactionId String?
+  notes                 String?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  ledgerEntries         LedgerEntry[]
+  sources               TransactionSource[]
+  transfer              Transfer?
+
+  @@index([userId])
+  @@index([accountId])
+  @@index([transactionDate])
+  @@index([referenceNumber])
+  @@map("financial_transactions")
+}
+
+model LedgerEntry {
+  id             String               @id @default(uuid())
+  transactionId  String
+  transaction    FinancialTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  accountId      String?
+  account        BankAccount?         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  categoryId     String?
+  category       Category?            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  direction      TransactionDirection
+  amountPaise    BigInt
+  description    String
+  entryDate      DateTime
+  createdAt      DateTime             @default(now())
+
+  @@index([transactionId])
+  @@index([accountId])
+  @@index([categoryId])
+  @@index([entryDate])
+  @@map("ledger_entries")
+}
+
+model TransactionSource {
+  id                  String                @id @default(uuid())
+  transactionId       String
+  transaction         FinancialTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  sourceType          TransactionSourceType
+  rawContent          String?
+  sender              String?
+  detectedFieldsJson  String?
+  deduplicationHash   String?
+  capturedAt          DateTime              @default(now())
+
+  @@index([transactionId])
+  @@index([deduplicationHash])
+  @@map("transaction_sources")
+}
+
+model Transfer {
+  id                    String               @id @default(uuid())
+  userId                String
+  user                  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionId         String               @unique
+  transaction           FinancialTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  sourceAccountId       String
+  sourceAccount         BankAccount          @relation("SourceTransfers", fields: [sourceAccountId], references: [id], onDelete: Restrict)
+  destinationAccountId  String
+  destinationAccount    BankAccount          @relation("DestinationTransfers", fields: [destinationAccountId], references: [id], onDelete: Restrict)
+  amountPaise           BigInt
+  feePaise              BigInt               @default(0)
+  referenceNumber       String?
+  transferDate          DateTime
+  notes                 String?
+  createdAt             DateTime             @default(now())
+
+  @@index([userId])
+  @@index([sourceAccountId])
+  @@index([destinationAccountId])
+  @@map("transfers")
+}
+
+// -------------------------------------------------------------
+// ASSETS, INVESTMENTS, FDs & LIABILITIES
+// -------------------------------------------------------------
+
+model Asset {
+  id                    String            @id @default(uuid())
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                  String
+  type                  AssetType         @default(GOLD)
+  purchaseDate          DateTime
+  purchasePricePaise    BigInt
+  currentValuationPaise BigInt
+  goldWeightGrams       Decimal?
+  goldPurityKarat       Int?
+  notes                 String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  valuations            AssetValuation[]
+
+  @@index([userId])
+  @@map("assets")
+}
+
+model AssetValuation {
+  id             String    @id @default(uuid())
+  assetId        String
+  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  valuationPaise BigInt
+  valuationDate  DateTime  @default(now())
+  notes          String?
+  createdAt      DateTime  @default(now())
+
+  @@index([assetId])
+  @@map("asset_valuations")
+}
+
+model Investment {
+  id                   String                  @id @default(uuid())
+  userId               String
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                 String
+  symbol               String?
+  type                 InvestmentType          @default(MUTUAL_FUND)
+  units                Decimal
+  averageBuyPricePaise BigInt
+  totalInvestedPaise   BigInt
+  currentValuationPaise BigInt
+  notes                String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  transactions         InvestmentTransaction[]
+
+  @@index([userId])
+  @@map("investments")
+}
+
+model InvestmentTransaction {
+  id              String      @id @default(uuid())
+  investmentId    String
+  investment      Investment  @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  type            String      // BUY, SELL, DIVIDEND
+  units           Decimal
+  unitPricePaise  BigInt
+  totalAmountPaise BigInt
+  transactionDate DateTime
+  notes           String?
+  createdAt       DateTime    @default(now())
+
+  @@index([investmentId])
+  @@map("investment_transactions")
+}
+
+model FixedDeposit {
+  id                   String               @id @default(uuid())
+  userId               String
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankAccountId        String?
+  bankAccount          BankAccount?         @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  bankName             String
+  fdNumber             String?
+  principalPaise       BigInt
+  interestRate         Decimal
+  compoundingFrequency CompoundingFrequency @default(QUARTERLY)
+  startDate            DateTime
+  maturityDate         DateTime
+  maturityAmountPaise  BigInt
+  status               FDStatus             @default(ACTIVE)
+  notes                String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([userId])
+  @@map("fixed_deposits")
+}
+
+model Liability {
+  id                     String             @id @default(uuid())
+  userId                 String
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lender                 String
+  type                   LiabilityType      @default(PERSONAL_LOAN)
+  originalPrincipalPaise BigInt
+  currentOutstandingPaise BigInt
+  interestRate           Decimal
+  emiPaise               BigInt?
+  startDate              DateTime
+  endDate                DateTime?
+  dueDayOfMonth          Int?
+  notes                  String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  payments               LiabilityPayment[]
+
+  @@index([userId])
+  @@map("liabilities")
+}
+
+model LiabilityPayment {
+  id               String    @id @default(uuid())
+  liabilityId      String
+  liability        Liability @relation(fields: [liabilityId], references: [id], onDelete: Cascade)
+  principalPaise   BigInt
+  interestPaise    BigInt
+  totalPaymentPaise BigInt
+  paymentDate      DateTime
+  notes            String?
+  createdAt        DateTime  @default(now())
+
+  @@index([liabilityId])
+  @@map("liability_payments")
+}
+
+// -------------------------------------------------------------
+// BUDGETS & RECURRING
+// -------------------------------------------------------------
+
+model Budget {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  amountPaise BigInt
+  month       Int      // 1 - 12
+  year        Int
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, categoryId, month, year])
+  @@map("budgets")
+}
+
+model RecurringTransaction {
+  id          String                @id @default(uuid())
+  userId      String
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     BankAccount           @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  categoryId  String?
+  category    Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  amountPaise BigInt
+  direction   TransactionDirection
+  frequency   String                // MONTHLY, WEEKLY, YEARLY
+  nextDueDate DateTime
+  active      Boolean               @default(true)
+  description String
+  createdAt   DateTime              @default(now())
+
+  @@index([userId])
+  @@map("recurring_transactions")
+}
+
+// -------------------------------------------------------------
+// DEVICES, IMPORTS, AUDIT & SETTINGS
+// -------------------------------------------------------------
+
+model Device {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceName        String
+  deviceModel       String?
+  deviceFingerprint String    @unique
+  androidId         String?
+  fcmToken          String?
+  lastSyncAt        DateTime?
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("devices")
+}
+
+model StatementImport {
+  id             String       @id @default(uuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        BankAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  fileName       String
+  fileFormat     String       // CSV, EXCEL, PDF
+  totalRows      Int          @default(0)
+  importedRows   Int          @default(0)
+  duplicateRows  Int          @default(0)
+  status         ImportStatus @default(PENDING)
+  metadataJson   String?
+  createdAt      DateTime     @default(now())
+
+  @@index([userId])
+  @@index([accountId])
+  @@map("statement_imports")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action        String
+  entityType    String
+  entityId      String?
+  oldValuesJson String?
+  newValuesJson String?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model AppSetting {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@map("app_settings")
+}
