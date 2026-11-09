@@ -409,3 +409,27 @@ export interface PaymentMethodBreakdownItem {
   totalCreditFormatted: string;
   transactionCount: number;
 }
+
+export type InsightSeverity = 'CRITICAL' | 'WARNING' | 'TIP' | 'POSITIVE';
+
+export interface FinancialInsight {
+  id: string;
+  severity: InsightSeverity;
+  category: 'SAVINGS' | 'EMERGENCY_FUND' | 'SPENDING_SPIKE' | 'DEBT' | 'SUBSCRIPTION' | 'INVESTMENT';
+  title: string;
+  description: string;
+  actionableRecommendation?: string;
+  impactPaise?: string;
+  impactFormatted?: string;
+}
+
+export interface FinancialHealthReport {
+  healthScore: number;
+  scoreBand: 'EXCELLENT' | 'GOOD' | 'FAIR' | 'NEEDS_ATTENTION';
+  runwayMonths: number;
+  savingsRatePercentage: number;
+  debtToAssetPercentage: number;
+  totalRecurringPaise: string;
+  totalRecurringFormatted: string;
+  insights: FinancialInsight[];
+}

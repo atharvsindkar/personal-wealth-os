@@ -9,10 +9,15 @@ import {
   PiggyBank,
   RefreshCw,
   Plus,
+  Sparkles,
+  AlertTriangle,
+  ShieldCheck,
+  CheckCircle2,
+  Info,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { DashboardOverview } from '../types';
+import { DashboardOverview, FinancialHealthReport } from '../types';
 import {
   ResponsiveContainer,
   BarChart,
@@ -27,6 +32,15 @@ export const DashboardPage: React.FC = () => {
     queryKey: ['dashboard-overview'],
     queryFn: async () => {
       const res = await api.get('/dashboard/overview');
+      return res.data.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+
+  const { data: healthReport } = useQuery<FinancialHealthReport>({
+    queryKey: ['financial-insights'],
+    queryFn: async () => {
+      const res = await api.get('/insights');
       return res.data.data;
     },
     refetchOnWindowFocus: false,
@@ -209,6 +223,127 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* FINANCIAL INTELLIGENCE & HEALTH SCORE */}
+      {healthReport && (
+        <div className="bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl p-6 shadow-subtle space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-border-light dark:border-border-dark gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-accent/10 dark:bg-accent-dark/10 flex items-center justify-center text-accent dark:text-accent-dark">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-primaryText-light dark:text-primaryText-dark">
+                  Financial Intelligence & Health Score
+                </h3>
+                <p className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+                  Deterministic offline rule-based insights • Zero data leaves your private server
+                </p>
+              </div>
+            </div>
+
+            {/* Health Score Pill */}
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-[10px] font-mono uppercase text-secondaryText-light dark:text-secondaryText-dark">
+                  Health Index
+                </div>
+                <div className="text-sm font-bold font-mono text-primaryText-light dark:text-primaryText-dark">
+                  {healthReport.healthScore} / 100
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold ${
+                  healthReport.scoreBand === 'EXCELLENT'
+                    ? 'bg-positive-light/10 text-positive-light dark:text-positive-dark border border-positive-light/20'
+                    : healthReport.scoreBand === 'GOOD'
+                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                    : healthReport.scoreBand === 'FAIR'
+                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                    : 'bg-negative-light/10 text-negative-light dark:text-negative-dark border border-negative-light/20'
+                }`}
+              >
+                {healthReport.scoreBand}
+              </span>
+            </div>
+          </div>
+
+          {/* Metric Chips */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+            <div className="p-2.5 rounded-lg bg-surfaceSubtle-light/60 dark:bg-surfaceSubtle-dark/60 border border-border-light dark:border-border-dark">
+              <span className="text-[10px] text-secondaryText-light uppercase block">Emergency Runway</span>
+              <strong className="text-primaryText-light dark:text-primaryText-dark text-xs">
+                {healthReport.runwayMonths} Months
+              </strong>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-surfaceSubtle-light/60 dark:bg-surfaceSubtle-dark/60 border border-border-light dark:border-border-dark">
+              <span className="text-[10px] text-secondaryText-light uppercase block">Savings Rate</span>
+              <strong className="text-primaryText-light dark:text-primaryText-dark text-xs">
+                {healthReport.savingsRatePercentage}%
+              </strong>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-surfaceSubtle-light/60 dark:bg-surfaceSubtle-dark/60 border border-border-light dark:border-border-dark">
+              <span className="text-[10px] text-secondaryText-light uppercase block">Debt-to-Asset</span>
+              <strong className="text-primaryText-light dark:text-primaryText-dark text-xs">
+                {healthReport.debtToAssetPercentage}%
+              </strong>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-surfaceSubtle-light/60 dark:bg-surfaceSubtle-dark/60 border border-border-light dark:border-border-dark">
+              <span className="text-[10px] text-secondaryText-light uppercase block">Subscriptions</span>
+              <strong className="text-primaryText-light dark:text-primaryText-dark text-xs">
+                {healthReport.totalRecurringFormatted} / mo
+              </strong>
+            </div>
+          </div>
+
+          {/* Insight Cards */}
+          {healthReport.insights.length > 0 && (
+            <div className="space-y-2 pt-1">
+              {healthReport.insights.map((insight) => (
+                <div
+                  key={insight.id}
+                  className={`p-3 rounded-xl border flex items-start gap-3 transition-colors ${
+                    insight.severity === 'CRITICAL'
+                      ? 'bg-negative-light/5 border-negative-light/20 text-negative-light dark:text-negative-dark'
+                      : insight.severity === 'WARNING'
+                      ? 'bg-amber-500/5 border-amber-500/20 text-amber-700 dark:text-amber-400'
+                      : insight.severity === 'POSITIVE'
+                      ? 'bg-positive-light/5 border-positive-light/20 text-positive-light dark:text-positive-dark'
+                      : 'bg-accent/5 border-accent/20 text-accent dark:text-accent-dark'
+                  }`}
+                >
+                  <div className="mt-0.5 shrink-0">
+                    {insight.severity === 'CRITICAL' ? (
+                      <AlertTriangle className="w-4 h-4" />
+                    ) : insight.severity === 'WARNING' ? (
+                      <AlertTriangle className="w-4 h-4" />
+                    ) : insight.severity === 'POSITIVE' ? (
+                      <CheckCircle2 className="w-4 h-4" />
+                    ) : (
+                      <Info className="w-4 h-4" />
+                    )}
+                  </div>
+
+                  <div className="space-y-0.5 text-xs">
+                    <div className="font-semibold">{insight.title}</div>
+                    <p className="text-[11px] opacity-90 leading-relaxed text-primaryText-light dark:text-primaryText-dark">
+                      {insight.description}
+                    </p>
+                    {insight.actionableRecommendation && (
+                      <p className="text-[11px] font-medium opacity-80 pt-0.5">
+                        💡 <strong>Action:</strong> {insight.actionableRecommendation}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Account Balances Grid */}
       <div className="space-y-4">
