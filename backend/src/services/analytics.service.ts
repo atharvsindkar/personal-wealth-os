@@ -78,7 +78,7 @@ export async function getCashFlowTrend(userId: string, monthsCount = 6): Promise
     let expensePaise = 0n;
 
     for (const t of txs) {
-      if (t.type === TransactionType.INTERNAL_TRANSFER) continue; // Invariant: internal transfers do not affect income/expense
+      if (t.type === TransactionType.INTERNAL_TRANSFER || t.type === TransactionType.ADJUSTMENT) continue; // Invariant: internal transfers & adjustments do not affect income/expense
 
       if (t.direction === TransactionDirection.CREDIT) {
         if (t.type === TransactionType.REFUND) {
@@ -133,19 +133,29 @@ export async function getNetWorthTrend(userId: string, monthsCount = 6): Promise
     const endOfMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
     const monthLabel = d.toLocaleString('en-IN', { month: 'short', year: 'numeric' });
 
-    // 1. Bank balances up to this end of month
+    // 1. Bank balances up to this end of month (proper debit vs credit accounting)
     let bankTotalPaise = 0n;
     for (const acc of bankAccounts) {
       if (acc.createdAt > endOfMonth) continue;
-      const ledger = await prisma.ledgerEntry.aggregate({
+      const grouped = await prisma.ledgerEntry.groupBy({
+        by: ['direction'],
         where: {
           accountId: acc.id,
           entryDate: { lte: endOfMonth },
         },
         _sum: { amountPaise: true },
       });
-      const delta = ledger._sum.amountPaise || 0n;
-      bankTotalPaise += acc.openingBalancePaise + delta;
+      let debits = 0n;
+      let credits = 0n;
+      for (const g of grouped) {
+        if (g.direction === TransactionDirection.DEBIT) debits += g._sum.amountPaise ?? 0n;
+        else credits += g._sum.amountPaise ?? 0n;
+      }
+      if (acc.accountType === 'CREDIT_CARD') {
+        bankTotalPaise -= acc.openingBalancePaise + credits - debits;
+      } else {
+        bankTotalPaise += acc.openingBalancePaise + debits - credits;
+      }
     }
 
     // 2. Physical assets valuation as of end of month
@@ -220,7 +230,7 @@ export async function getCategorySpendBreakdown(
     where: {
       userId,
       direction: TransactionDirection.DEBIT,
-      type: { not: TransactionType.INTERNAL_TRANSFER },
+      type: { notIn: [TransactionType.INTERNAL_TRANSFER, TransactionType.ADJUSTMENT] },
       isReversal: false,
       ...(startDate ? { transactionDate: { gte: startDate } } : {}),
     },

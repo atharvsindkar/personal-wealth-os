@@ -82,59 +82,10 @@ export async function createAccount(params: {
       },
     });
 
-    // If there is an opening balance, create an initial transaction and balanced ledger entry
-    if (openingPaise !== 0n) {
-      const isCreditCard = acc.accountType === AccountType.CREDIT_CARD;
-      const direction = openingPaise > 0n 
-        ? (isCreditCard ? TransactionDirection.CREDIT : TransactionDirection.DEBIT)
-        : (isCreditCard ? TransactionDirection.DEBIT : TransactionDirection.CREDIT);
-
-      const absPaise = openingPaise < 0n ? -openingPaise : openingPaise;
-
-      const openingTx = await tx.financialTransaction.create({
-        data: {
-          userId,
-          accountId: acc.id,
-          amountPaise: absPaise,
-          direction,
-          type: TransactionType.ADJUSTMENT,
-          transactionDate: openingDate,
-          description: `Opening Balance for ${acc.accountNickname}`,
-          paymentMethod: PaymentMethod.OTHER,
-          source: TransactionSourceType.MANUAL,
-          status: TransactionStatus.VERIFIED,
-          notes: 'Initial account balance baseline',
-        },
-      });
-
-      // Post balanced ledger entry for opening balance:
-      // 1. Account entry
-      await tx.ledgerEntry.create({
-        data: {
-          transactionId: openingTx.id,
-          accountId: acc.id,
-          direction,
-          amountPaise: absPaise,
-          description: `Opening balance baseline for ${acc.accountNickname}`,
-          entryDate: openingDate,
-        },
-      });
-
-      // 2. Balancing Equity entry (opposite direction to maintain zero-sum accounting)
-      const balancingDirection = direction === TransactionDirection.DEBIT 
-        ? TransactionDirection.CREDIT 
-        : TransactionDirection.DEBIT;
-
-      await tx.ledgerEntry.create({
-        data: {
-          transactionId: openingTx.id,
-          direction: balancingDirection,
-          amountPaise: absPaise,
-          description: `Opening equity baseline for ${acc.accountNickname}`,
-          entryDate: openingDate,
-        },
-      });
-    }
+    // Note: openingBalancePaise on BankAccount is already the baseline starting balance
+    // used by calculateAccountBalance(). We must NOT also post a LedgerEntry or DEBIT
+    // FinancialTransaction here, otherwise the opening balance gets double-counted and
+    // appears as a debit expense in transaction history.
 
     return acc;
   });

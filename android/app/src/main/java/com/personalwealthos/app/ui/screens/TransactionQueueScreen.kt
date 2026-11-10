@@ -88,7 +88,12 @@ fun TransactionQueueScreen(
             FilterChip(
                 selected = selectedFilter == SyncStatus.DUPLICATE,
                 onClick = { selectedFilter = SyncStatus.DUPLICATE },
-                label = { Text("Duplicate", fontSize = 11.sp) }
+                label = { Text("Dup", fontSize = 11.sp) }
+            )
+            FilterChip(
+                selected = selectedFilter == SyncStatus.FAILED,
+                onClick = { selectedFilter = SyncStatus.FAILED },
+                label = { Text("Failed", fontSize = 11.sp) }
             )
         }
 
@@ -195,6 +200,14 @@ fun TransactionQueueScreen(
                                         }
                                     )
                                 }
+                            }
+
+                            if (!tx.lastSyncError.isNullOrBlank()) {
+                                Text(
+                                    text = tx.lastSyncError,
+                                    fontSize = 11.sp,
+                                    color = NegativeRed
+                                )
                             }
                         }
                     }

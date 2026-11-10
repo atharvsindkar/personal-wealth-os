@@ -58,6 +58,87 @@ export async function registerDevice(params: {
   return device;
 }
 
+const BANK_ALIASES: Record<string, string[]> = {
+  sbi: ['state bank', 'state bank of india', 'sbi', 'sbiinb'],
+  hdfc: ['hdfc', 'hdfc bank', 'hdfcbk'],
+  icici: ['icici', 'icici bank', 'icicib'],
+  axis: ['axis', 'axis bank', 'axisbk'],
+  kotak: ['kotak', 'kotak mahindra', 'kotak bank', 'kotakb'],
+  indian: ['indian', 'indian bank', 'indbnk'],
+  pnb: ['pnb', 'punjab national', 'punjab national bank'],
+  bob: ['bob', 'bank of baroda', 'baroda'],
+  canara: ['canara', 'canara bank'],
+  union: ['union', 'union bank', 'union bank of india'],
+  yes: ['yes', 'yes bank'],
+  indusind: ['indusind', 'indusind bank'],
+  idfc: ['idfc', 'idfc first', 'idfc bank'],
+  federal: ['federal', 'federal bank'],
+};
+
+function matchesBankName(accountBankName: string, accountNickname: string, incomingBankName: string): boolean {
+  const accBank = accountBankName.toLowerCase().trim();
+  const accNick = accountNickname.toLowerCase().trim();
+  const incoming = incomingBankName.toLowerCase().trim();
+
+  if (!incoming || incoming === 'bank account' || incoming === 'google pay' || incoming === 'phonepe' || incoming === 'paytm' || incoming === 'upi app') {
+    return false;
+  }
+
+  if (accBank.includes(incoming) || incoming.includes(accBank) || accNick.includes(incoming) || incoming.includes(accNick)) {
+    return true;
+  }
+
+  for (const aliases of Object.values(BANK_ALIASES)) {
+    const accMatches = aliases.some((a) => accBank.includes(a) || accNick.includes(a));
+    const incMatches = aliases.some((a) => incoming.includes(a));
+    if (accMatches && incMatches) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function resolveTargetAccount<T extends { id: string; bankName: string; accountNickname: string; lastFourDigits: string | null; accountType: AccountType }>(
+  userAccounts: T[],
+  item: { bankName: string; accountLastFour?: string | null; description: string; rawSnippet?: string | null; sourceType: string }
+): T {
+  // 1. Exact/alias match on BOTH last 4 digits and bank name
+  if (item.accountLastFour) {
+    const exactMatch = userAccounts.find(
+      (acc) =>
+        acc.lastFourDigits === item.accountLastFour &&
+        matchesBankName(acc.bankName, acc.accountNickname, item.bankName)
+    );
+    if (exactMatch) return exactMatch;
+
+    // 2. Match by last 4 digits alone
+    const lastFourMatch = userAccounts.find((acc) => acc.lastFourDigits === item.accountLastFour);
+    if (lastFourMatch) return lastFourMatch;
+  }
+
+  // 3. Match by bank name / aliases
+  const bankMatch = userAccounts.find((acc) =>
+    matchesBankName(acc.bankName, acc.accountNickname, item.bankName)
+  );
+  if (bankMatch) return bankMatch;
+
+  // 4. Inspect description / rawSnippet for any of user's account lastFourDigits or bank names
+  const haystack = `${item.description} ${item.rawSnippet || ''}`.toLowerCase();
+  const snippetDigitMatch = userAccounts.find(
+    (acc) => acc.lastFourDigits && haystack.includes(acc.lastFourDigits)
+  );
+  if (snippetDigitMatch) return snippetDigitMatch;
+
+  const snippetBankMatch = userAccounts.find((acc) =>
+    matchesBankName(acc.bankName, acc.accountNickname, haystack)
+  );
+  if (snippetBankMatch) return snippetBankMatch;
+
+  // 5. Prefer primary non-cash bank account as fallback instead of "Cash in Hand"
+  return userAccounts.find((acc) => acc.accountType !== AccountType.CASH) || userAccounts[0];
+}
+
 export async function batchSyncMobileTransactions(params: {
   userId: string;
   data: BatchSyncInput;
@@ -66,23 +147,38 @@ export async function batchSyncMobileTransactions(params: {
 }) {
   const { userId, data, ipAddress, userAgent } = params;
 
-  // 1. Validate device is registered
-  const device = await prisma.device.findFirst({
-    where: { deviceFingerprint: data.deviceFingerprint, userId, isActive: true },
+  // 1. Validate or auto-register authenticated device
+  let device = await prisma.device.findUnique({
+    where: { deviceFingerprint: data.deviceFingerprint },
   });
 
+  if (device && device.userId === userId && !device.isActive) {
+    throw new Error('Device has been revoked.');
+  }
+
   if (!device) {
-    throw new Error('Device is not registered or has been revoked.');
+    device = await prisma.device.create({
+      data: {
+        userId,
+        deviceName: 'Android Companion',
+        deviceFingerprint: data.deviceFingerprint,
+        isActive: true,
+      },
+    });
+  } else if (device.userId !== userId) {
+    device = await prisma.device.update({
+      where: { id: device.id },
+      data: { userId, isActive: true, updatedAt: new Date() },
+    });
   }
 
   // Fetch user accounts and categories for mapping
   const [userAccounts, userCategories] = await Promise.all([
-    prisma.bankAccount.findMany({ where: { userId, status: 'ACTIVE' } }),
+    prisma.bankAccount.findMany({ where: { userId, status: 'ACTIVE' }, orderBy: { createdAt: 'asc' } }),
     prisma.category.findMany({ where: { userId } }),
   ]);
 
-  const defaultAccount = userAccounts[0];
-  if (!defaultAccount) {
+  if (userAccounts.length === 0) {
     throw new Error('No active bank accounts found. Please configure an account first.');
   }
 
@@ -132,21 +228,14 @@ export async function batchSyncMobileTransactions(params: {
         }
       }
 
-      // 3. Resolve Target Account (match by last 4 digits and bank name)
-      let targetAccount = userAccounts.find(
-        (acc) =>
-          item.accountLastFour &&
-          acc.lastFourDigits === item.accountLastFour &&
-          acc.bankName.toLowerCase().includes(item.bankName.toLowerCase())
-      );
+      // 3. Resolve Target Account (alias-aware matching by last 4 digits, bank name, or snippet)
+      const targetAccount = resolveTargetAccount(userAccounts, item);
 
-      if (!targetAccount && item.accountLastFour) {
-        targetAccount = userAccounts.find((acc) => acc.lastFourDigits === item.accountLastFour);
-      }
-
-      if (!targetAccount) {
-        targetAccount = defaultAccount;
-      }
+      // Ensure transaction type aligns with direction (CREDIT -> INCOME unless explicit REFUND/TRANSFER)
+      const effectiveType: TransactionType =
+        item.direction === 'CREDIT' && item.type === 'EXPENSE'
+          ? TransactionType.INCOME
+          : (item.type as TransactionType);
 
       const amountPaise = toPaise(item.amount);
       const txDate = new Date(item.transactionDate);
@@ -163,7 +252,7 @@ export async function batchSyncMobileTransactions(params: {
             accountId: targetAccount.id,
             amountPaise,
             direction: item.direction as TransactionDirection,
-            type: item.type as TransactionType,
+            type: effectiveType,
             transactionDate: txDate,
             description: item.description.trim(),
             merchant: item.merchant?.trim() || null,
@@ -188,8 +277,8 @@ export async function batchSyncMobileTransactions(params: {
         });
 
         // Double-entry ledger entries
-        if (item.type === 'EXPENSE') {
-          // Account Credit (reduces asset)
+        if (effectiveType === TransactionType.EXPENSE) {
+          // Account Credit (reduces asset or increases credit card liability)
           await tx.ledgerEntry.create({
             data: {
               transactionId: ft.id,
@@ -212,8 +301,8 @@ export async function batchSyncMobileTransactions(params: {
               entryDate: txDate,
             },
           });
-        } else if (item.type === 'INCOME') {
-          // Account Debit (increases asset)
+        } else if (effectiveType === TransactionType.INCOME || effectiveType === TransactionType.REFUND) {
+          // Account Debit (increases asset or decreases credit card liability)
           await tx.ledgerEntry.create({
             data: {
               transactionId: ft.id,

@@ -71,11 +71,8 @@ export async function createInternalTransfer(params: {
     });
 
     // 3. Post Double-Entry Balanced Ledger Entries:
-    // Source Account Outflow (Credit for standard asset account)
-    const sourceDirection =
-      sourceAcc.accountType === AccountType.CREDIT_CARD
-        ? TransactionDirection.DEBIT
-        : TransactionDirection.CREDIT;
+    // Asset Outflow = CREDIT (reduces asset); Credit Card Outflow (cash advance) = CREDIT (increases debt)
+    const sourceDirection = TransactionDirection.CREDIT;
 
     await tx.ledgerEntry.create({
       data: {
@@ -88,11 +85,8 @@ export async function createInternalTransfer(params: {
       },
     });
 
-    // Destination Account Inflow (Debit for standard asset account)
-    const destDirection =
-      destAcc.accountType === AccountType.CREDIT_CARD
-        ? TransactionDirection.CREDIT
-        : TransactionDirection.DEBIT;
+    // Asset Inflow = DEBIT (increases asset); Credit Card Inflow (repayment) = DEBIT (reduces debt)
+    const destDirection = TransactionDirection.DEBIT;
 
     await tx.ledgerEntry.create({
       data: {

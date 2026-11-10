@@ -23,37 +23,45 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return
 
-        val scope = CoroutineScope(Dispatchers.IO)
-        val database = AppDatabase.getInstance(context)
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        val database = AppDatabase.getInstance(appContext)
 
-        for (sms in messages) {
-            val sender = sms.displayOriginatingAddress ?: ""
-            val body = sms.displayMessageBody ?: ""
-            val timestamp = sms.timestampMillis
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                var insertedAny = false
+                for (sms in messages) {
+                    val sender = sms.displayOriginatingAddress ?: ""
+                    val body = sms.displayMessageBody ?: ""
+                    val timestamp = sms.timestampMillis
 
-            val parsed = TransactionParserEngine.parseSms(sender, body, timestamp) ?: continue
+                    val parsed = TransactionParserEngine.parseSms(sender, body, timestamp) ?: continue
 
-            scope.launch {
-                val exists = database.transactionDao().existsByHash(parsed.deduplicationHash)
-                if (!exists) {
-                    val entity = TransactionEntity(
-                        bankName = parsed.bankName,
-                        accountLastFour = parsed.accountLastFour,
-                        amountPaise = parsed.amountPaise,
-                        direction = parsed.direction.name,
-                        transactionDate = parsed.transactionDate,
-                        description = parsed.description,
-                        merchant = parsed.merchant,
-                        referenceNumber = parsed.referenceNumber,
-                        sourceType = parsed.sourceType.name,
-                        deduplicationHash = parsed.deduplicationHash,
-                        rawSnippet = parsed.rawSnippet
-                    )
-                    database.transactionDao().insertTransaction(entity)
-
-                    // Trigger immediate background sync
-                    enqueueSyncWork(context)
+                    val exists = database.transactionDao().existsByHash(parsed.deduplicationHash)
+                    if (!exists) {
+                        val entity = TransactionEntity(
+                            bankName = parsed.bankName,
+                            accountLastFour = parsed.accountLastFour,
+                            amountPaise = parsed.amountPaise,
+                            direction = parsed.direction.name,
+                            transactionDate = parsed.transactionDate,
+                            description = parsed.description,
+                            merchant = parsed.merchant,
+                            referenceNumber = parsed.referenceNumber,
+                            sourceType = parsed.sourceType.name,
+                            deduplicationHash = parsed.deduplicationHash,
+                            rawSnippet = parsed.rawSnippet
+                        )
+                        database.transactionDao().insertTransaction(entity)
+                        insertedAny = true
+                    }
                 }
+
+                if (insertedAny) {
+                    enqueueSyncWork(appContext)
+                }
+            } finally {
+                pendingResult.finish()
             }
         }
     }

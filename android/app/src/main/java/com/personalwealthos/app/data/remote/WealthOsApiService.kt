@@ -14,6 +14,22 @@ import retrofit2.http.POST
 import java.util.concurrent.TimeUnit
 
 // Remote DTOs
+data class LoginRequest(
+    val email: String,
+    val password: String
+)
+
+data class UserDto(
+    val id: String,
+    val email: String,
+    val name: String?
+)
+
+data class LoginResponseData(
+    val user: UserDto,
+    val token: String
+)
+
 data class RegisterDeviceRequest(
     val deviceName: String,
     val deviceModel: String?,
@@ -71,6 +87,11 @@ data class GenericApiResponse<T>(
 
 interface WealthOsApiService {
 
+    @POST("api/v1/auth/login")
+    suspend fun login(
+        @Body request: LoginRequest
+    ): Response<GenericApiResponse<LoginResponseData>>
+
     @POST("api/v1/mobile/devices/register")
     suspend fun registerDevice(
         @Header("Authorization") authToken: String,
@@ -90,7 +111,14 @@ interface WealthOsApiService {
 }
 
 object ApiClient {
-    private const val DEFAULT_BASE_URL = "http://10.0.2.2:5000/" // Android Emulator loopback to host backend
+    const val DEFAULT_BASE_URL = "https://personal-wealth-os-api.onrender.com/"
+    const val DEFAULT_WEB_URL = "https://personal-wealth-os-web.onrender.com/"
+
+    fun normalizeBaseUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return DEFAULT_BASE_URL
+        return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+    }
 
     fun create(baseUrl: String = DEFAULT_BASE_URL): WealthOsApiService {
         val logging = HttpLoggingInterceptor().apply {
@@ -99,8 +127,9 @@ object ApiClient {
 
         val okHttpClient = OkHttpClient.Builder()
             .addInterceptor(logging)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(45, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(45, TimeUnit.SECONDS)
             .build()
 
         val moshi = Moshi.Builder()
@@ -108,7 +137,7 @@ object ApiClient {
             .build()
 
         return Retrofit.Builder()
-            .baseUrl(baseUrl)
+            .baseUrl(normalizeBaseUrl(baseUrl))
             .client(okHttpClient)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()

@@ -192,7 +192,7 @@ export const TransactionsPage: React.FC = () => {
     setFormError('');
 
     const direction: TransactionDirection =
-      formType === 'EXPENSE' ? 'CREDIT' : 'DEBIT';
+      formType === 'EXPENSE' ? 'DEBIT' : 'CREDIT';
 
     createTxMutation.mutate({
       accountId: formAccountId,

@@ -21,6 +21,12 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transaction_queue WHERE syncStatus = 'PENDING'")
     fun getPendingCountFlow(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM transaction_queue WHERE syncStatus = 'FAILED'")
+    fun getFailedCountFlow(): Flow<Int>
+
+    @Query("UPDATE transaction_queue SET syncStatus = 'PENDING', lastSyncError = NULL WHERE syncStatus = 'FAILED'")
+    suspend fun resetFailedToPending()
+
     @Query("UPDATE transaction_queue SET syncStatus = :status, syncAttempts = syncAttempts + 1, lastSyncError = :error WHERE clientQueueId = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus, error: String? = null)
 

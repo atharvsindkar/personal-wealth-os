@@ -19,22 +19,30 @@ class TransactionSyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        val prefs = applicationContext.getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
         val database = AppDatabase.getInstance(applicationContext)
-        val pendingTransactions = database.transactionDao().getPendingTransactions(limit = 50)
 
+        // Scan recent SMS inbox first (if permission granted) so missed SMS are included
+        SmsInboxScanner.scanRecentSms(applicationContext, daysBack = 30)
+
+        val pendingTransactions = database.transactionDao().getPendingTransactions(limit = 50)
         if (pendingTransactions.isEmpty()) {
+            prefs.edit()
+                .putString("last_sync_status", "Up to date (0 pending)")
+                .putLong("last_sync_epoch", System.currentTimeMillis())
+                .apply()
             return Result.success()
         }
 
-        // Retrieve stored token and server URL
-        val prefs = applicationContext.getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
         val authToken = prefs.getString("auth_token", null)
-        val serverUrl = prefs.getString("server_url", "http://10.0.2.2:5000/") ?: "http://10.0.2.2:5000/"
+        val serverUrl = prefs.getString("server_url", ApiClient.DEFAULT_BASE_URL) ?: ApiClient.DEFAULT_BASE_URL
         val deviceFingerprint = prefs.getString("device_fingerprint", "android-device-fingerprint") ?: "android-device-fingerprint"
 
         if (authToken.isNullOrBlank()) {
-            // Unauthenticated: cannot sync yet; will retry once user signs in
-            return Result.retry()
+            prefs.edit()
+                .putString("last_sync_status", "Sign in required in Settings to sync ${pendingTransactions.size} item(s)")
+                .apply()
+            return Result.failure()
         }
 
         val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
@@ -43,21 +51,22 @@ class TransactionSyncWorker(
 
         val syncItems = pendingTransactions.map { tx ->
             val rupeesDecimal = tx.amountPaise.toDouble() / 100.0
+            val txType = if (tx.direction == "CREDIT") "INCOME" else "EXPENSE"
             SyncItemDto(
                 clientQueueId = tx.clientQueueId,
                 bankName = tx.bankName,
                 accountLastFour = tx.accountLastFour,
                 amount = String.format(Locale.US, "%.2f", rupeesDecimal),
                 direction = tx.direction,
-                type = "EXPENSE",
+                type = txType,
                 transactionDate = isoFormat.format(Date(tx.transactionDate)),
-                description = tx.description,
-                merchant = tx.merchant,
+                description = tx.description.take(250),
+                merchant = tx.merchant?.take(95),
                 paymentMethod = "UPI",
                 referenceNumber = tx.referenceNumber,
                 sourceType = tx.sourceType,
                 deduplicationHash = tx.deduplicationHash,
-                rawSnippet = tx.rawSnippet
+                rawSnippet = tx.rawSnippet?.take(250)
             )
         }
 
@@ -72,7 +81,8 @@ class TransactionSyncWorker(
             )
 
             if (response.isSuccessful && response.body()?.success == true) {
-                val results = response.body()?.data?.results ?: emptyList()
+                val data = response.body()?.data
+                val results = data?.results ?: emptyList()
 
                 for (res in results) {
                     val status = when (res.status) {
@@ -87,13 +97,32 @@ class TransactionSyncWorker(
                     )
                 }
 
+                prefs.edit()
+                    .putString(
+                        "last_sync_status",
+                        "Synced ${data?.syncedCount ?: 0}, Dup ${data?.duplicateCount ?: 0}"
+                    )
+                    .putLong("last_sync_epoch", System.currentTimeMillis())
+                    .apply()
+
                 Result.success()
+            } else if (response.code() == 401) {
+                prefs.edit()
+                    .remove("auth_token")
+                    .putString("last_sync_status", "Session expired — please sign in again")
+                    .apply()
+                Result.failure()
             } else {
-                // Backend may be sleeping on Render free tier: retry with backoff
+                val errMsg = response.errorBody()?.string()?.take(120) ?: "HTTP ${response.code()}"
+                prefs.edit()
+                    .putString("last_sync_status", "Server waking up / error: $errMsg")
+                    .apply()
                 Result.retry()
             }
         } catch (e: Exception) {
-            // Network failure or timeout: retry automatically
+            prefs.edit()
+                .putString("last_sync_status", "Network error: ${e.localizedMessage ?: "Check connection"}")
+                .apply()
             Result.retry()
         }
     }

@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { TransactionDirection, TransactionType, FDStatus } from '@prisma/client';
 import { formatINR } from '../utils/money.js';
+import { calculateAccountBalance } from './ledger.service.js';
 
 export type InsightSeverity = 'CRITICAL' | 'WARNING' | 'TIP' | 'POSITIVE';
 
@@ -75,7 +76,7 @@ export async function generateFinancialInsights(userId: string): Promise<Financi
   const currentCategoryMap = new Map<string, { name: string; paise: bigint }>();
 
   for (const t of currentMonthTxs) {
-    if (t.type === TransactionType.INTERNAL_TRANSFER) continue;
+    if (t.type === TransactionType.INTERNAL_TRANSFER || t.type === TransactionType.ADJUSTMENT) continue;
 
     if (t.direction === TransactionDirection.CREDIT) {
       if (t.type === TransactionType.REFUND) {
@@ -173,12 +174,9 @@ export async function generateFinancialInsights(userId: string): Promise<Financi
   // --------------------------------------------------------------------------
   let liquidCashPaise = 0n;
   for (const acc of bankAccounts) {
-    const ledger = await prisma.ledgerEntry.aggregate({
-      where: { accountId: acc.id },
-      _sum: { amountPaise: true },
-    });
-    const delta = ledger._sum.amountPaise || 0n;
-    liquidCashPaise += acc.openingBalancePaise + delta;
+    if (acc.accountType === 'CREDIT_CARD') continue;
+    const bal = await calculateAccountBalance(acc.id);
+    liquidCashPaise += bal.currentBalancePaise;
   }
 
   // Average monthly expense over last 3 months

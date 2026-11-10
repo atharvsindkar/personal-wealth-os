@@ -4,22 +4,39 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personalwealthos.app.ui.theme.NegativeRed
+import com.personalwealthos.app.ui.theme.PositiveGreen
 
 @Composable
 fun SettingsScreen(
     currentServerUrl: String,
+    currentWebUrl: String,
     deviceFingerprint: String,
-    onSaveServerUrl: (String) -> Unit,
+    isAuthenticated: Boolean,
+    loggedInEmail: String?,
+    authStatusMessage: String?,
+    isLoggingIn: Boolean,
+    onLoginSubmit: (email: String, password: String) -> Unit,
+    onLogoutClick: () -> Unit,
+    onSaveUrls: (apiUrl: String, webUrl: String) -> Unit,
     onClearQueue: () -> Unit
 ) {
-    var serverUrl by remember { mutableStateOf(currentServerUrl) }
+    var serverUrl by remember(currentServerUrl) { mutableStateOf(currentServerUrl) }
+    var webUrl by remember(currentWebUrl) { mutableStateOf(currentWebUrl) }
+    var email by remember { mutableStateOf(loggedInEmail ?: "") }
+    var password by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -30,18 +47,116 @@ fun SettingsScreen(
     ) {
         Column {
             Text(
-                text = "CONFIG & DEVICE",
+                text = "CONFIG & ACCOUNT",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
             Text(
-                text = "Settings",
+                text = "Settings & Cloud Sync",
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 20.sp
             )
         }
 
-        // Server URL Card
+        // Cloud Authentication Card
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isAuthenticated) Icons.Default.CheckCircle else Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = if (isAuthenticated) PositiveGreen else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (isAuthenticated) "Cloud Sync Connected" else "Connect Your Account (Required for Sync)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
+
+                if (isAuthenticated) {
+                    Text(
+                        text = "Signed in as ${loggedInEmail ?: "Administrator"}. SMS & UPI transactions will automatically sync to your bank accounts.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                    )
+
+                    OutlinedButton(
+                        onClick = onLogoutClick,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Disconnect / Sign Out", fontSize = 12.sp, color = NegativeRed)
+                    }
+                } else {
+                    Text(
+                        text = "Sign in with your Wealth OS admin credentials to authorize SMS & GPay background syncing and unlock the dashboard.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Admin Email", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
+                    )
+
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Password", fontSize = 12.sp) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
+                    )
+
+                    if (!authStatusMessage.isNullOrBlank()) {
+                        Text(
+                            text = authStatusMessage,
+                            fontSize = 12.sp,
+                            color = NegativeRed
+                        )
+                    }
+
+                    Button(
+                        onClick = { onLoginSubmit(email.trim(), password) },
+                        enabled = !isLoggingIn && email.isNotBlank() && password.isNotBlank(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isLoggingIn) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Connecting...", fontSize = 12.sp)
+                        } else {
+                            Text("Sign In & Register Device", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Server & Dashboard URL Card
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -51,13 +166,13 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Backend Server URL",
+                    text = "Server & Dashboard URLs",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
 
                 Text(
-                    text = "Point to your Render Web Service URL (e.g. https://wealth-os-backend.onrender.com/) or local emulator (http://10.0.2.2:5000/).",
+                    text = "Pre-configured for your Render cloud deployment. Edit only if self-hosting elsewhere.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
@@ -65,17 +180,29 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = serverUrl,
                     onValueChange = { serverUrl = it },
+                    label = { Text("Backend API URL", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp)
+                )
+
+                OutlinedTextField(
+                    value = webUrl,
+                    onValueChange = { webUrl = it },
+                    label = { Text("Web Dashboard URL", fontSize = 11.sp) },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp)
                 )
 
                 Button(
-                    onClick = { onSaveServerUrl(serverUrl) },
+                    onClick = { onSaveUrls(serverUrl.trim(), webUrl.trim()) },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Save Server Configuration", fontSize = 12.sp)
+                    Text("Save URLs", fontSize = 12.sp)
                 }
             }
         }

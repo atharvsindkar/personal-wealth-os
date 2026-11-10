@@ -1,7 +1,9 @@
 package com.personalwealthos.app.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -12,22 +14,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personalwealthos.app.ui.theme.NegativeRed
 import com.personalwealthos.app.ui.theme.PositiveGreen
 
 @Composable
 fun HomeScreen(
     pendingCount: Int,
+    failedCount: Int,
     lastSyncTime: String,
+    lastSyncStatus: String,
+    isAuthenticated: Boolean,
     isSmsEnabled: Boolean,
     isNotificationEnabled: Boolean,
     onSyncNowClick: () -> Unit,
+    onScanSmsClick: () -> Unit,
     onNavigateQueue: () -> Unit,
-    onNavigatePermissions: () -> Unit
+    onNavigatePermissions: () -> Unit,
+    onNavigateSettings: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp),
+            .padding(20.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // App Header
@@ -38,12 +47,12 @@ fun HomeScreen(
         ) {
             Column {
                 Text(
-                    text = "COLLECTOR STATUS",
+                    text = "COLLECTOR ENGINE",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
                 Text(
-                    text = "Personal Wealth OS",
+                    text = "SMS & UPI Sync",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -51,7 +60,7 @@ fun HomeScreen(
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = PositiveGreen.copy(alpha = 0.15f)
+                color = if (isAuthenticated) PositiveGreen.copy(alpha = 0.15f) else NegativeRed.copy(alpha = 0.15f)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -59,17 +68,49 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Shield,
-                        contentDescription = "Secure",
-                        tint = PositiveGreen,
+                        imageVector = if (isAuthenticated) Icons.Default.Shield else Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = if (isAuthenticated) PositiveGreen else NegativeRed,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Active",
+                        text = if (isAuthenticated) "Connected" else "Sign In Needed",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = PositiveGreen
+                        color = if (isAuthenticated) PositiveGreen else NegativeRed
                     )
+                }
+            }
+        }
+
+        // Alert card when not logged in
+        if (!isAuthenticated) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Cloud Sync Not Connected",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        text = "Transactions stay in Pending until you sign in with your Wealth OS email and password.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                    )
+                    Button(
+                        onClick = onNavigateSettings,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Sign In Now", fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -92,32 +133,47 @@ fun HomeScreen(
                 )
 
                 Text(
-                    text = "$pendingCount Transactions",
-                    fontSize = 32.sp,
+                    text = "$pendingCount Pending" + if (failedCount > 0) " • $failedCount Failed" else "",
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Text(
-                    text = "Transactions detected locally via SMS and UPI notifications waiting to be synchronized with PostgreSQL.",
+                    text = lastSyncStatus,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                )
+
+                Text(
+                    text = "Last synced: $lastSyncTime",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Last synced: $lastSyncTime",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
+                    OutlinedButton(
+                        onClick = onScanSmsClick,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Sms,
+                            contentDescription = "Scan SMS",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "Scan SMS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
 
                     Button(
                         onClick = onSyncNowClick,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Sync,
@@ -158,7 +214,7 @@ fun HomeScreen(
                         fontSize = 14.sp
                     )
                     Text(
-                        text = if (isSmsEnabled) "Capturing alerts" else "Permission needed",
+                        text = if (isSmsEnabled) "Inbox + Live active" else "Permission needed",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -213,7 +269,7 @@ fun HomeScreen(
         ) {
             Icon(imageVector = Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text(text = "Configure Privacy & Permissions", fontSize = 13.sp)
+            Text(text = "Configure SMS & Notification Permissions", fontSize = 13.sp)
         }
     }
 }
