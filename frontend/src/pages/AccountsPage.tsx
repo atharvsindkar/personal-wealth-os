@@ -10,6 +10,7 @@ import {
   Wallet,
   Building2,
   CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { BankAccount, AccountType } from '../types';
@@ -18,6 +19,7 @@ export const AccountsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<BankAccount | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BankAccount | null>(null);
 
   // Form states
   const [bankName, setBankName] = useState('');
@@ -74,6 +76,22 @@ export const AccountsPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await api.delete(`/accounts/${id}`);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      setDeleteTarget(null);
+    },
+    onError: (err: any) => {
+      alert(err.response?.data?.error?.details || 'Failed to delete account');
     },
   });
 
@@ -269,6 +287,13 @@ export const AccountsPage: React.FC = () => {
                           <PowerOff className="w-3.5 h-3.5" />
                         </button>
                       )}
+                      <button
+                        onClick={() => setDeleteTarget(acc)}
+                        className="hover:text-negative transition-colors p-1"
+                        title="Delete account permanently"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -417,6 +442,37 @@ export const AccountsPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Account Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark w-full max-w-sm rounded-2xl shadow-floating p-6 relative">
+            <h3 className="text-base font-bold text-negative mb-1">
+              Delete "{deleteTarget.accountNickname}"?
+            </h3>
+            <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark mb-4">
+              This will permanently remove <strong>{deleteTarget.bankName}</strong> and all transactions &amp; ledger history associated with it. This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteMutation.isPending}
+                onClick={() => deleteMutation.mutate(deleteTarget.id)}
+                className="px-4 py-2 text-xs font-semibold text-white bg-negative rounded-lg hover:opacity-90"
+              >
+                {deleteMutation.isPending ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
           </div>
         </div>
       )}

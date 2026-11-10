@@ -1,16 +1,40 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
-import { Shield, KeyRound, CheckCircle2, AlertCircle, Database, Smartphone } from 'lucide-react';
+import { Shield, KeyRound, CheckCircle2, AlertCircle, Database, Smartphone, RotateCcw } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resetLoading, setResetLoading] = useState<string | null>(null);
+  const [resetResultMsg, setResetResultMsg] = useState<string | null>(null);
+
+  const handleFreshStart = async (includeAccounts: boolean) => {
+    const promptMsg = includeAccounts
+      ? 'FULL FRESH START: This will delete ALL bank accounts, transactions, ledger entries, and statement imports permanently. Continue?'
+      : 'RESET HISTORY: This will delete all transactions, transfers, and imports while keeping your bank accounts and opening balances. Continue?';
+
+    if (!window.confirm(promptMsg)) return;
+
+    try {
+      setResetLoading(includeAccounts ? 'full' : 'tx');
+      setResetResultMsg(null);
+      const res = await api.post('/accounts/fresh-start', { includeAccounts });
+      queryClient.invalidateQueries();
+      setResetResultMsg(res.data.message || 'Reset completed cleanly.');
+    } catch (err: any) {
+      setResetResultMsg(err.response?.data?.error?.details || 'Reset failed');
+    } finally {
+      setResetLoading(null);
+    }
+  };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,9 +228,52 @@ export const SettingsPage: React.FC = () => {
               Android Transaction Collector
             </h4>
             <p className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark mt-1">
-              Native notification & SMS transaction engine scheduled for Phase 3.
+              Embedded dashboard + real-time SMS &amp; UPI sync engine.
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Fresh Start / Reset Controls */}
+      <div className="p-6 bg-surface-light dark:bg-surface-dark border border-red-200 dark:border-red-900/60 rounded-2xl shadow-subtle space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-950/40 text-negative flex items-center justify-center">
+            <RotateCcw className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-primaryText-light dark:text-primaryText-dark">
+              Fresh Start &amp; Data Reset
+            </h3>
+            <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark">
+              Wipe past transactions or reset all bank accounts to start tracking cleanly from today.
+            </p>
+          </div>
+        </div>
+
+        {resetResultMsg && (
+          <div className="p-3 rounded-lg text-xs bg-emerald-50 dark:bg-emerald-950/40 text-positive border border-emerald-200 dark:border-emerald-900">
+            {resetResultMsg}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-3 pt-1">
+          <button
+            type="button"
+            disabled={!!resetLoading}
+            onClick={() => handleFreshStart(false)}
+            className="px-4 py-2 text-xs font-semibold border border-border-light dark:border-border-dark rounded-lg hover:bg-surfaceSubtle-light dark:hover:bg-surfaceSubtle-dark transition-colors"
+          >
+            {resetLoading === 'tx' ? 'Clearing...' : 'Clear Transaction History Only'}
+          </button>
+
+          <button
+            type="button"
+            disabled={!!resetLoading}
+            onClick={() => handleFreshStart(true)}
+            className="px-4 py-2 text-xs font-semibold text-white bg-negative rounded-lg hover:opacity-90 transition-opacity"
+          >
+            {resetLoading === 'full' ? 'Resetting...' : 'Full Fresh Start (Delete All Accounts & History)'}
+          </button>
         </div>
       </div>
     </div>

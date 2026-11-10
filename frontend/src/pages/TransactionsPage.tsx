@@ -15,6 +15,7 @@ import {
   Receipt,
   Building2,
   Calendar,
+  Pencil,
 } from 'lucide-react';
 import { api } from '../api/client';
 import {
@@ -34,11 +35,26 @@ export const TransactionsPage: React.FC = () => {
   const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('');
+  const [datePreset, setDatePreset] = useState<'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | '3M' | 'CUSTOM'>('THIS_MONTH');
+  const [startDate, setStartDate] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+  const [endDate, setEndDate] = useState<string>(() => {
+    const now = new Date();
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`;
+  });
   const [page, setPage] = useState(1);
 
   // Modal states
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<FinancialTransaction | null>(null);
+  const [editDescription, setEditDescription] = useState('');
+  const [editMerchant, setEditMerchant] = useState('');
+  const [editCategoryId, setEditCategoryId] = useState('');
+  const [editNotes, setEditNotes] = useState('');
   const [reversalTarget, setReversalTarget] = useState<FinancialTransaction | null>(null);
   const [reversalReason, setReversalReason] = useState('');
   const [formError, setFormError] = useState('');
@@ -81,11 +97,43 @@ export const TransactionsPage: React.FC = () => {
     },
   });
 
+  const applyDatePreset = (preset: 'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | '3M' | 'CUSTOM') => {
+    setDatePreset(preset);
+    setPage(1);
+    const now = new Date();
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    if (preset === 'ALL') {
+      setStartDate('');
+      setEndDate('');
+    } else if (preset === 'THIS_MONTH') {
+      setStartDate(fmt(new Date(now.getFullYear(), now.getMonth(), 1)));
+      setEndDate(fmt(new Date(now.getFullYear(), now.getMonth() + 1, 0)));
+    } else if (preset === 'LAST_MONTH') {
+      setStartDate(fmt(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
+      setEndDate(fmt(new Date(now.getFullYear(), now.getMonth(), 0)));
+    } else if (preset === '3M') {
+      setStartDate(fmt(new Date(now.getFullYear(), now.getMonth() - 2, 1)));
+      setEndDate(fmt(new Date(now.getFullYear(), now.getMonth() + 1, 0)));
+    }
+  };
+
   const { data: transactionsData, isLoading } = useQuery<{
     items: FinancialTransaction[];
+    summary?: {
+      totalIncomePaise: string;
+      totalIncomeFormatted: string;
+      totalExpensePaise: string;
+      totalExpenseFormatted: string;
+      netFlowPaise: string;
+      netFlowFormatted: string;
+      totalTransferFormatted: string;
+      savingsRatePercentage: number;
+    };
     pagination: { totalCount: number; page: number; limit: number; totalPages: number; hasMore: boolean };
   }>({
-    queryKey: ['transactions', page, search, selectedAccount, selectedCategory, selectedType],
+    queryKey: ['transactions', page, search, selectedAccount, selectedCategory, selectedType, startDate, endDate],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append('page', page.toString());
@@ -94,6 +142,8 @@ export const TransactionsPage: React.FC = () => {
       if (selectedAccount) params.append('accountId', selectedAccount);
       if (selectedCategory) params.append('categoryId', selectedCategory);
       if (selectedType) params.append('type', selectedType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
 
       const res = await api.get(`/transactions?${params.toString()}`);
       return res.data.data;
@@ -149,6 +199,30 @@ export const TransactionsPage: React.FC = () => {
       alert(err.response?.data?.error?.details || 'Reversal failed');
     },
   });
+
+  const updateTxMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: any }) => {
+      const res = await api.patch(`/transactions/${id}`, payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['category-breakdown'] });
+      setEditingTx(null);
+    },
+    onError: (err: any) => {
+      alert(err.response?.data?.error?.details || 'Failed to update transaction');
+    },
+  });
+
+  const openEditModal = (tx: FinancialTransaction) => {
+    setEditingTx(tx);
+    setEditDescription(tx.description);
+    setEditMerchant(tx.merchant || '');
+    setEditCategoryId(tx.categoryId || '');
+    setEditNotes(tx.notes || '');
+  };
 
   const openRecordModal = (defaultType: TransactionType = 'EXPENSE') => {
     setFormType(defaultType);
@@ -269,89 +343,192 @@ export const TransactionsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Filters Bar */}
-      <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle flex flex-wrap items-center gap-3">
-        {/* Search Input */}
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-secondaryText-light dark:text-secondaryText-dark absolute left-3 top-2.5" />
-          <input
-            type="text"
-            placeholder="Search description, merchant, or reference..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none focus:ring-1 focus:ring-accent"
-          />
+      {/* Date Range Selector & Filters Bar */}
+      <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle space-y-3">
+        {/* Date Presets + Custom Dates */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-light dark:border-border-dark">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Calendar className="w-4 h-4 text-secondaryText-light dark:text-secondaryText-dark mr-1" />
+            {(
+              [
+                { key: 'THIS_MONTH', label: 'This Month' },
+                { key: 'LAST_MONTH', label: 'Last Month' },
+                { key: '3M', label: 'Last 3 Months' },
+                { key: 'ALL', label: 'All Time' },
+                { key: 'CUSTOM', label: 'Custom Range' },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => applyDatePreset(preset.key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                  datePreset === preset.key
+                    ? 'bg-accent text-white dark:bg-white dark:text-black'
+                    : 'bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark text-secondaryText-light dark:text-secondaryText-dark hover:text-primaryText-light dark:hover:text-primaryText-dark'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setDatePreset('CUSTOM');
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
+              className="px-2.5 py-1 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+            />
+            <span className="text-secondaryText-light dark:text-secondaryText-dark">to</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setDatePreset('CUSTOM');
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
+              className="px-2.5 py-1 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+            />
+          </div>
         </div>
 
-        {/* Account Filter */}
-        <select
-          value={selectedAccount}
-          onChange={(e) => {
-            setSelectedAccount(e.target.value);
-            setPage(1);
-          }}
-          className="px-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
-        >
-          <option value="">All Accounts</option>
-          {accounts.map((acc) => (
-            <option key={acc.id} value={acc.id}>
-              {acc.accountNickname}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-4 h-4 text-secondaryText-light dark:text-secondaryText-dark absolute left-3 top-2.5" />
+            <input
+              type="text"
+              placeholder="Search description, merchant, or reference..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
 
-        {/* Category Filter */}
-        <select
-          value={selectedCategory}
-          onChange={(e) => {
-            setSelectedCategory(e.target.value);
-            setPage(1);
-          }}
-          className="px-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
-        >
-          <option value="">All Categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        {/* Type Filter */}
-        <select
-          value={selectedType}
-          onChange={(e) => {
-            setSelectedType(e.target.value);
-            setPage(1);
-          }}
-          className="px-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
-        >
-          <option value="">All Types</option>
-          <option value="EXPENSE">Expense</option>
-          <option value="INCOME">Income</option>
-          <option value="INTERNAL_TRANSFER">Transfer</option>
-          <option value="REFUND">Refund</option>
-          <option value="ADJUSTMENT">Adjustment</option>
-        </select>
-
-        {(search || selectedAccount || selectedCategory || selectedType) && (
-          <button
-            onClick={() => {
-              setSearch('');
-              setSelectedAccount('');
-              setSelectedCategory('');
-              setSelectedType('');
+          {/* Account Filter */}
+          <select
+            value={selectedAccount}
+            onChange={(e) => {
+              setSelectedAccount(e.target.value);
               setPage(1);
             }}
-            className="text-xs text-secondaryText-light dark:text-secondaryText-dark hover:text-primaryText-light dark:hover:text-primaryText-dark underline underline-offset-4"
+            className="px-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
           >
-            Clear Filters
-          </button>
-        )}
+            <option value="">All Accounts</option>
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.accountNickname}
+              </option>
+            ))}
+          </select>
+
+          {/* Category Filter */}
+          <select
+            value={selectedCategory}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+          >
+            <option value="">All Categories</option>
+            <option value="UNCATEGORIZED">Needs Naming / Uncategorized</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          {/* Type Filter */}
+          <select
+            value={selectedType}
+            onChange={(e) => {
+              setSelectedType(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-1.5 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+          >
+            <option value="">All Types</option>
+            <option value="EXPENSE">Expense</option>
+            <option value="INCOME">Income</option>
+            <option value="INTERNAL_TRANSFER">Transfer</option>
+            <option value="REFUND">Refund</option>
+            <option value="ADJUSTMENT">Adjustment</option>
+          </select>
+
+          {(search || selectedAccount || selectedCategory || selectedType) && (
+            <button
+              onClick={() => {
+                setSearch('');
+                setSelectedAccount('');
+                setSelectedCategory('');
+                setSelectedType('');
+                setPage(1);
+              }}
+              className="text-xs text-secondaryText-light dark:text-secondaryText-dark hover:text-primaryText-light dark:hover:text-primaryText-dark underline underline-offset-4"
+            >
+              Clear Filters
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Period Summary Totals Banner */}
+      {transactionsData?.summary && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
+            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+              Period Income
+            </span>
+            <p className="text-lg font-bold text-positive mt-1">
+              +{transactionsData.summary.totalIncomeFormatted}
+            </p>
+          </div>
+          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
+            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+              Period Expenses
+            </span>
+            <p className="text-lg font-bold text-negative mt-1">
+              -{transactionsData.summary.totalExpenseFormatted}
+            </p>
+          </div>
+          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
+            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+              Net Savings
+            </span>
+            <p
+              className={`text-lg font-bold mt-1 ${
+                BigInt(transactionsData.summary.netFlowPaise) >= 0n
+                  ? 'text-positive'
+                  : 'text-negative'
+              }`}
+            >
+              {transactionsData.summary.netFlowFormatted}
+            </p>
+          </div>
+          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
+            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+              Savings Rate • Count
+            </span>
+            <p className="text-lg font-bold text-primaryText-light dark:text-primaryText-dark mt-1">
+              {transactionsData.summary.savingsRatePercentage}%{' '}
+              <span className="text-xs font-normal text-secondaryText-light dark:text-secondaryText-dark">
+                ({transactionsData.pagination.totalCount} tx)
+              </span>
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Transaction List Table */}
       <div className="bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl shadow-subtle overflow-hidden">
@@ -476,16 +653,25 @@ export const TransactionsPage: React.FC = () => {
 
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         {!tx.isReversal ? (
-                          <button
-                            onClick={() => {
-                              setReversalTarget(tx);
-                              setReversalReason('');
-                            }}
-                            className="p-1 text-secondaryText-light dark:text-secondaryText-dark hover:text-negative transition-colors"
-                            title="Reverse transaction (Audit entry)"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => openEditModal(tx)}
+                              className="p-1 text-secondaryText-light dark:text-secondaryText-dark hover:text-accent dark:hover:text-white transition-colors"
+                              title="Edit name / category"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setReversalTarget(tx);
+                                setReversalReason('');
+                              }}
+                              className="p-1 text-secondaryText-light dark:text-secondaryText-dark hover:text-negative transition-colors"
+                              title="Reverse transaction (Audit entry)"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         ) : (
                           <span className="text-[10px] font-mono uppercase text-gray-400">
                             Reversed
@@ -951,6 +1137,118 @@ export const TransactionsPage: React.FC = () => {
                 {reverseTxMutation.isPending ? 'Reversing...' : 'Confirm Reversal'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit / Name Transaction Modal */}
+      {editingTx && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark w-full max-w-md rounded-2xl shadow-floating p-6 relative">
+            <button
+              onClick={() => setEditingTx(null)}
+              className="absolute top-5 right-5 text-secondaryText-light dark:text-secondaryText-dark hover:text-primaryText-light dark:hover:text-primaryText-dark"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-base font-bold text-primaryText-light dark:text-primaryText-dark mb-1">
+              Name &amp; Categorize Transaction
+            </h3>
+            <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark mb-4">
+              {editingTx.accountNickname} • {editingTx.amountFormatted}
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateTxMutation.mutate({
+                  id: editingTx.id,
+                  payload: {
+                    description: editDescription.trim(),
+                    merchant: editMerchant.trim() || null,
+                    categoryId: editCategoryId || null,
+                    notes: editNotes.trim() || null,
+                  },
+                });
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-medium text-primaryText-light dark:text-primaryText-dark mb-1">
+                  Where You Spent / Purpose
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Evening Chai & Snacks, Metro Ticket"
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-primaryText-light dark:text-primaryText-dark mb-1">
+                  Merchant / Person (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Swiggy, Ramesh Tea Stall"
+                  value={editMerchant}
+                  onChange={(e) => setEditMerchant(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-primaryText-light dark:text-primaryText-dark mb-1">
+                  Category
+                </label>
+                <select
+                  value={editCategoryId}
+                  onChange={(e) => setEditCategoryId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+                >
+                  <option value="">Uncategorized</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.type})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-primaryText-light dark:text-primaryText-dark mb-1">
+                  Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Extra context..."
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-border-light dark:border-border-dark">
+                <button
+                  type="button"
+                  onClick={() => setEditingTx(null)}
+                  className="px-4 py-2 text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateTxMutation.isPending}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-accent dark:bg-white dark:text-black rounded-lg hover:opacity-90"
+                >
+                  {updateTxMutation.isPending ? 'Saving...' : 'Save Name'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

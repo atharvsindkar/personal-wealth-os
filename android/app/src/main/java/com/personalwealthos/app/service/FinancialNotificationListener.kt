@@ -1,6 +1,7 @@
 package com.personalwealthos.app.service
 
 import android.app.Notification
+import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.work.Constraints
@@ -28,20 +29,27 @@ class FinancialNotificationListener : NotificationListenerService() {
         super.onNotificationPosted(sbn)
         if (sbn == null) return
 
+        // Ignore Android group summary notifications so repeated events aren't duplicated
+        if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+
         val packageName = sbn.packageName
         if (!supportedPackages.contains(packageName)) return
 
         val extras = sbn.notification.extras ?: return
-        val title = extras.getString(Notification.EXTRA_TITLE) ?: ""
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         val timestamp = sbn.postTime
 
+        // Respect Fresh Start cutoff timestamp
+        val prefs = applicationContext.getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
+        val syncStartEpoch = SmsInboxScanner.getOrInitSyncStartEpoch(prefs)
+        if (timestamp < syncStartEpoch) return
+
         val parsed = TransactionParserEngine.parseNotification(packageName, title, text, timestamp) ?: return
 
-        val scope = CoroutineScope(Dispatchers.IO)
         val database = AppDatabase.getInstance(applicationContext)
 
-        scope.launch {
+        CoroutineScope(Dispatchers.IO).launch {
             val exists = database.transactionDao().existsByHash(parsed.deduplicationHash)
             if (!exists) {
                 val entity = TransactionEntity(
@@ -59,7 +67,6 @@ class FinancialNotificationListener : NotificationListenerService() {
                 )
                 database.transactionDao().insertTransaction(entity)
 
-                // Trigger WorkManager sync
                 val constraints = Constraints.Builder()
                     .setRequiredNetworkType(NetworkType.CONNECTED)
                     .build()

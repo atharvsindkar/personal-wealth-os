@@ -184,3 +184,126 @@ export async function setAccountStatus(params: {
 
   return getAccountById(userId, updated.id);
 }
+
+export async function deleteAccount(params: {
+  userId: string;
+  accountId: string;
+  ipAddress?: string;
+  userAgent?: string;
+}) {
+  const { userId, accountId, ipAddress, userAgent } = params;
+
+  const existing = await prisma.bankAccount.findFirst({
+    where: { id: accountId, userId },
+  });
+
+  if (!existing) throw new Error('Account not found');
+
+  await prisma.$transaction(async (tx) => {
+    // 1. Delete transfers referencing this account
+    await tx.transfer.deleteMany({
+      where: {
+        OR: [{ sourceAccountId: accountId }, { destinationAccountId: accountId }],
+      },
+    });
+
+    // 2. Delete ledger entries directly tied to this account
+    await tx.ledgerEntry.deleteMany({
+      where: { accountId },
+    });
+
+    // 3. Delete financial transactions for this account (cascades LedgerEntry & TransactionSource)
+    await tx.financialTransaction.deleteMany({
+      where: { accountId, userId },
+    });
+
+    // 4. Delete statement imports & recurring configs tied to this account
+    await tx.statementImport.deleteMany({
+      where: { accountId, userId },
+    });
+
+    await tx.recurringTransaction.deleteMany({
+      where: { accountId, userId },
+    });
+
+    // 5. Detach linked FixedDeposits
+    await tx.fixedDeposit.updateMany({
+      where: { bankAccountId: accountId, userId },
+      data: { bankAccountId: null },
+    });
+
+    // 6. Delete the BankAccount itself
+    await tx.bankAccount.delete({
+      where: { id: accountId },
+    });
+  }, { timeout: 25000, maxWait: 10000 });
+
+  await logAudit({
+    userId,
+    action: 'DELETE_BANK_ACCOUNT',
+    entityType: 'BankAccount',
+    entityId: accountId,
+    oldValues: {
+      bankName: existing.bankName,
+      accountNickname: existing.accountNickname,
+    },
+    ipAddress,
+    userAgent,
+  });
+
+  return { deletedAccountId: accountId };
+}
+
+export async function freshStartReset(params: {
+  userId: string;
+  includeAccounts: boolean;
+  ipAddress?: string;
+  userAgent?: string;
+}) {
+  const { userId, includeAccounts, ipAddress, userAgent } = params;
+
+  const summary = await prisma.$transaction(async (tx) => {
+    const deletedTransfers = await tx.transfer.deleteMany({ where: { userId } });
+    const deletedSources = await tx.transactionSource.deleteMany({
+      where: { transaction: { userId } },
+    });
+    const deletedLedger = await tx.ledgerEntry.deleteMany({
+      where: { transaction: { userId } },
+    });
+    const deletedTxs = await tx.financialTransaction.deleteMany({ where: { userId } });
+    const deletedImports = await tx.statementImport.deleteMany({ where: { userId } });
+    const deletedRecurring = await tx.recurringTransaction.deleteMany({ where: { userId } });
+
+    let deletedAccountsCount = 0;
+    if (includeAccounts) {
+      await tx.fixedDeposit.updateMany({
+        where: { userId },
+        data: { bankAccountId: null },
+      });
+      const deletedAccs = await tx.bankAccount.deleteMany({ where: { userId } });
+      deletedAccountsCount = deletedAccs.count;
+    }
+
+    return {
+      transfers: deletedTransfers.count,
+      sources: deletedSources.count,
+      ledgerEntries: deletedLedger.count,
+      transactions: deletedTxs.count,
+      statementImports: deletedImports.count,
+      recurringTransactions: deletedRecurring.count,
+      accounts: deletedAccountsCount,
+    };
+  }, { timeout: 25000, maxWait: 10000 });
+
+  await logAudit({
+    userId,
+    action: includeAccounts ? 'FRESH_START_FULL_RESET' : 'FRESH_START_TRANSACTIONS_RESET',
+    entityType: 'User',
+    entityId: userId,
+    newValues: summary,
+    ipAddress,
+    userAgent,
+  });
+
+  return summary;
+}

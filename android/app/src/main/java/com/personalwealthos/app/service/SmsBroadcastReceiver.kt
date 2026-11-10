@@ -26,6 +26,8 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         val database = AppDatabase.getInstance(appContext)
+        val prefs = appContext.getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
+        val syncStartEpoch = SmsInboxScanner.getOrInitSyncStartEpoch(prefs)
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -34,6 +36,8 @@ class SmsBroadcastReceiver : BroadcastReceiver() {
                     val sender = sms.displayOriginatingAddress ?: ""
                     val body = sms.displayMessageBody ?: ""
                     val timestamp = sms.timestampMillis
+
+                    if (timestamp < syncStartEpoch) continue
 
                     val parsed = TransactionParserEngine.parseSms(sender, body, timestamp) ?: continue
 

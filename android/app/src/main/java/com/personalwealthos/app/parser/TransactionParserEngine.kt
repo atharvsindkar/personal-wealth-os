@@ -355,8 +355,9 @@ object TransactionParserEngine {
 
     // Generates SHA-256 deduplication hash
     fun generateHash(prefix: String, account: String?, amountPaise: Long, refOrMerchant: String?, timestamp: Long): String {
-        // Quantize timestamp to 10-minute buckets to handle arrival jitter between SMS and notification
-        val timeBucket = timestamp / (10 * 60 * 1000)
+        // Use 2-second bucket so repeated payments (even 1 minute apart) are kept distinct,
+        // while duplicate OS deliveries of the same event are collapsed.
+        val timeBucket = timestamp / 2000L
         val raw = "${prefix}_${account ?: "NONE"}_${amountPaise}_${refOrMerchant ?: "NONE"}_$timeBucket"
         val bytes = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }.take(32)

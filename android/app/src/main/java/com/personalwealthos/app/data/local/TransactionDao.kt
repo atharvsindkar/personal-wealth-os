@@ -27,6 +27,12 @@ interface TransactionDao {
     @Query("UPDATE transaction_queue SET syncStatus = 'PENDING', lastSyncError = NULL WHERE syncStatus = 'FAILED'")
     suspend fun resetFailedToPending()
 
+    @Query("UPDATE transaction_queue SET description = :description, merchant = :merchant WHERE clientQueueId = :id")
+    suspend fun updateTransactionDetails(id: String, description: String, merchant: String?)
+
+    @Query("DELETE FROM transaction_queue")
+    suspend fun deleteAll()
+
     @Query("UPDATE transaction_queue SET syncStatus = :status, syncAttempts = syncAttempts + 1, lastSyncError = :error WHERE clientQueueId = :id")
     suspend fun updateSyncStatus(id: String, status: SyncStatus, error: String? = null)
 

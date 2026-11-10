@@ -22,8 +22,8 @@ class TransactionSyncWorker(
         val prefs = applicationContext.getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
         val database = AppDatabase.getInstance(applicationContext)
 
-        // Scan recent SMS inbox first (if permission granted) so missed SMS are included
-        SmsInboxScanner.scanRecentSms(applicationContext, daysBack = 30)
+        // Scan new SMS from Fresh Start anchor forward (never past SMS before sync_start_epoch)
+        SmsInboxScanner.scanRecentSms(applicationContext)
 
         val pendingTransactions = database.transactionDao().getPendingTransactions(limit = 50)
         if (pendingTransactions.isEmpty()) {

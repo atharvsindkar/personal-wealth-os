@@ -20,17 +20,27 @@ import {
 export async function listTransactions(userId: string, query: ListTransactionsQuery) {
   const { accountId, categoryId, type, direction, startDate, endDate, search, page, limit } = query;
 
+  let parsedEndDate: Date | undefined;
+  if (endDate) {
+    parsedEndDate = endDate.length === 10 ? new Date(`${endDate}T23:59:59.999Z`) : new Date(endDate);
+  }
+
+  let parsedStartDate: Date | undefined;
+  if (startDate) {
+    parsedStartDate = startDate.length === 10 ? new Date(`${startDate}T00:00:00.000Z`) : new Date(startDate);
+  }
+
   const whereClause: any = {
     userId,
     ...(accountId ? { accountId } : {}),
-    ...(categoryId ? { categoryId } : {}),
+    ...(categoryId === 'UNCATEGORIZED' ? { categoryId: null } : categoryId ? { categoryId } : {}),
     ...(type ? { type } : {}),
     ...(direction ? { direction } : {}),
-    ...(startDate || endDate
+    ...(parsedStartDate || parsedEndDate
       ? {
           transactionDate: {
-            ...(startDate ? { gte: new Date(startDate) } : {}),
-            ...(endDate ? { lte: new Date(endDate) } : {}),
+            ...(parsedStartDate ? { gte: parsedStartDate } : {}),
+            ...(parsedEndDate ? { lte: parsedEndDate } : {}),
           },
         }
       : {}),
@@ -47,7 +57,7 @@ export async function listTransactions(userId: string, query: ListTransactionsQu
 
   const skip = (page - 1) * limit;
 
-  const [totalCount, items] = await Promise.all([
+  const [totalCount, items, summaryRows] = await Promise.all([
     prisma.financialTransaction.count({ where: whereClause }),
     prisma.financialTransaction.findMany({
       where: whereClause,
@@ -81,7 +91,37 @@ export async function listTransactions(userId: string, query: ListTransactionsQu
       skip,
       take: limit,
     }),
+    prisma.financialTransaction.findMany({
+      where: { ...whereClause, isReversal: false },
+      select: {
+        type: true,
+        direction: true,
+        amountPaise: true,
+      },
+    }),
   ]);
+
+  let totalIncomePaise = 0n;
+  let totalExpensePaise = 0n;
+  let totalTransferPaise = 0n;
+
+  for (const row of summaryRows) {
+    if (row.type === TransactionType.INTERNAL_TRANSFER) {
+      totalTransferPaise += row.amountPaise;
+    } else if (row.type === TransactionType.INCOME || row.type === TransactionType.REFUND || row.direction === TransactionDirection.CREDIT) {
+      if (row.type === TransactionType.ADJUSTMENT) continue;
+      totalIncomePaise += row.amountPaise;
+    } else if (row.type === TransactionType.EXPENSE || row.direction === TransactionDirection.DEBIT) {
+      if (row.type === TransactionType.ADJUSTMENT) continue;
+      totalExpensePaise += row.amountPaise;
+    }
+  }
+
+  const netFlowPaise = totalIncomePaise - totalExpensePaise;
+  const savingsRatePercentage =
+    totalIncomePaise > 0n
+      ? Math.round((Number(netFlowPaise) * 1000) / Number(totalIncomePaise)) / 10
+      : 0;
 
   const formattedItems = items.map((tx) => ({
     id: tx.id,
@@ -114,6 +154,17 @@ export async function listTransactions(userId: string, query: ListTransactionsQu
 
   return {
     items: formattedItems,
+    summary: {
+      totalIncomePaise: totalIncomePaise.toString(),
+      totalIncomeFormatted: formatINR(totalIncomePaise),
+      totalExpensePaise: totalExpensePaise.toString(),
+      totalExpenseFormatted: formatINR(totalExpensePaise),
+      netFlowPaise: netFlowPaise.toString(),
+      netFlowFormatted: formatINR(netFlowPaise),
+      totalTransferPaise: totalTransferPaise.toString(),
+      totalTransferFormatted: formatINR(totalTransferPaise),
+      savingsRatePercentage,
+    },
     pagination: {
       totalCount,
       page,
@@ -373,6 +424,18 @@ export async function updateTransaction(params: {
       ...(data.status && { status: data.status as TransactionStatus }),
     },
   });
+
+  if (data.categoryId !== undefined) {
+    await prisma.ledgerEntry.updateMany({
+      where: {
+        transactionId: updated.id,
+        accountId: null,
+      },
+      data: {
+        categoryId: data.categoryId || null,
+      },
+    });
+  }
 
   await logAudit({
     userId,

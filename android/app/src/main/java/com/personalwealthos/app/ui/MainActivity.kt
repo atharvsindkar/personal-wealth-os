@@ -70,8 +70,9 @@ class MainActivity : ComponentActivity() {
 
         val database = AppDatabase.getInstance(this)
         val prefs = getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
+        SmsInboxScanner.getOrInitSyncStartEpoch(prefs)
 
-        // If SMS permission already granted, silently scan recent inbox on app launch
+        // If SMS permission already granted, check for new SMS since sync_start_epoch on app launch
         if (hasSmsPermission) {
             scanSmsInbox(triggerSyncAfter = false)
         }
@@ -106,6 +107,9 @@ class MainActivity : ComponentActivity() {
                 var lastSyncEpoch by remember {
                     mutableLongStateOf(prefs.getLong("last_sync_epoch", 0L))
                 }
+                var syncStartEpoch by remember {
+                    mutableLongStateOf(SmsInboxScanner.getOrInitSyncStartEpoch(prefs))
+                }
                 var authErrorMessage by remember { mutableStateOf<String?>(null) }
                 var isLoggingIn by remember { mutableStateOf(false) }
                 var dashboardReloadTrigger by remember { mutableIntStateOf(0) }
@@ -121,6 +125,7 @@ class MainActivity : ComponentActivity() {
                             "auth_token" -> authToken = sp.getString("auth_token", null)
                             "user_email" -> loggedInEmail = sp.getString("user_email", null)
                             "last_sync_status" -> lastSyncStatus = sp.getString("last_sync_status", "Ready") ?: "Ready"
+                            "sync_start_epoch" -> syncStartEpoch = sp.getLong("sync_start_epoch", 0L)
                             "last_sync_epoch" -> {
                                 lastSyncEpoch = sp.getLong("last_sync_epoch", 0L)
                                 dashboardReloadTrigger++
@@ -134,6 +139,9 @@ class MainActivity : ComponentActivity() {
                 val lastSyncTimeText = remember(lastSyncEpoch) {
                     if (lastSyncEpoch <= 0L) "Never"
                     else SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(lastSyncEpoch))
+                }
+                val syncStartText = remember(syncStartEpoch) {
+                    SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(syncStartEpoch))
                 }
 
                 Scaffold(
@@ -209,7 +217,15 @@ class MainActivity : ComponentActivity() {
                             )
                             "queue" -> TransactionQueueScreen(
                                 transactions = transactions,
-                                onSyncNowClick = { triggerManualSync(resetFailed = true) }
+                                onSyncNowClick = { triggerManualSync(resetFailed = true) },
+                                onEditTransaction = { id, newDesc, newMerchant ->
+                                    lifecycleScope.launch(Dispatchers.IO) {
+                                        database.transactionDao().updateTransactionDetails(id, newDesc, newMerchant)
+                                        withContext(Dispatchers.Main) {
+                                            Toast.makeText(this@MainActivity, "Transaction named", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
                             )
                             "permissions" -> PermissionsSetupScreen(
                                 isNotificationGranted = hasNotificationAccess,
@@ -221,6 +237,7 @@ class MainActivity : ComponentActivity() {
                                 currentServerUrl = serverUrl,
                                 currentWebUrl = webUrl,
                                 deviceFingerprint = fingerprint,
+                                syncStartText = syncStartText,
                                 isAuthenticated = !authToken.isNullOrBlank(),
                                 loggedInEmail = loggedInEmail,
                                 authStatusMessage = authErrorMessage,
@@ -272,6 +289,17 @@ class MainActivity : ComponentActivity() {
                                     webUrl = cleanWeb
                                     dashboardReloadTrigger++
                                     Toast.makeText(this, "Server & Dashboard URLs saved", Toast.LENGTH_SHORT).show()
+                                },
+                                onSetFreshStartNow = {
+                                    lifecycleScope.launch {
+                                        val newEpoch = SmsInboxScanner.resetFreshStartPoint(applicationContext)
+                                        syncStartEpoch = newEpoch
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Fresh start set to Now. Past SMS will be ignored.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                                 },
                                 onClearQueue = {
                                     lifecycleScope.launch(Dispatchers.IO) {
@@ -335,7 +363,7 @@ class MainActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
-            val foundCount = SmsInboxScanner.scanRecentSms(applicationContext, daysBack = 30)
+            val foundCount = SmsInboxScanner.scanRecentSms(applicationContext)
             if (triggerSyncAfter) {
                 Toast.makeText(
                     this@MainActivity,

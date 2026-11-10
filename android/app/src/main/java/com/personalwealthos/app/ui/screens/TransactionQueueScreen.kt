@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,9 +24,13 @@ import java.util.*
 @Composable
 fun TransactionQueueScreen(
     transactions: List<TransactionEntity>,
-    onSyncNowClick: () -> Unit
+    onSyncNowClick: () -> Unit,
+    onEditTransaction: (id: String, description: String, merchant: String?) -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf<SyncStatus?>(null) }
+    var editTarget by remember { mutableStateOf<TransactionEntity?>(null) }
+    var editDesc by remember { mutableStateOf("") }
+    var editMerchant by remember { mutableStateOf("") }
 
     val filteredList = remember(transactions, selectedFilter) {
         if (selectedFilter == null) transactions
@@ -68,7 +74,7 @@ fun TransactionQueueScreen(
         // Filter Chips
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             FilterChip(
                 selected = selectedFilter == null,
@@ -84,11 +90,6 @@ fun TransactionQueueScreen(
                 selected = selectedFilter == SyncStatus.SYNCED,
                 onClick = { selectedFilter = SyncStatus.SYNCED },
                 label = { Text("Synced", fontSize = 11.sp) }
-            )
-            FilterChip(
-                selected = selectedFilter == SyncStatus.DUPLICATE,
-                onClick = { selectedFilter = SyncStatus.DUPLICATE },
-                label = { Text("Dup", fontSize = 11.sp) }
             )
             FilterChip(
                 selected = selectedFilter == SyncStatus.FAILED,
@@ -152,12 +153,33 @@ fun TransactionQueueScreen(
                                     }
                                 }
 
-                                Text(
-                                    text = if (isDebit) "-₹%.2f".format(rupees) else "+₹%.2f".format(rupees),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = if (isDebit) NegativeRed else PositiveGreen
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (isDebit) "-₹%.2f".format(rupees) else "+₹%.2f".format(rupees),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = if (isDebit) NegativeRed else PositiveGreen
+                                    )
+                                    if (tx.syncStatus == SyncStatus.PENDING || tx.syncStatus == SyncStatus.FAILED) {
+                                        IconButton(
+                                            onClick = {
+                                                editTarget = tx
+                                                editDesc = tx.description
+                                                editMerchant = tx.merchant ?: ""
+                                            },
+                                            modifier = Modifier.size(26.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = "Name transaction",
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             Text(
@@ -214,5 +236,52 @@ fun TransactionQueueScreen(
                 }
             }
         }
+    }
+
+    if (editTarget != null) {
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text("Name Where You Spent", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editDesc,
+                        onValueChange = { editDesc = it },
+                        label = { Text("Where / Purpose", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editMerchant,
+                        onValueChange = { editMerchant = it },
+                        label = { Text("Merchant / Person (Optional)", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val target = editTarget
+                        if (target != null && editDesc.isNotBlank()) {
+                            onEditTransaction(
+                                target.clientQueueId,
+                                editDesc.trim(),
+                                editMerchant.trim().ifBlank { null }
+                            )
+                            editTarget = null
+                        }
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editTarget = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

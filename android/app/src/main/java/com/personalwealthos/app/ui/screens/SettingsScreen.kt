@@ -24,6 +24,7 @@ fun SettingsScreen(
     currentServerUrl: String,
     currentWebUrl: String,
     deviceFingerprint: String,
+    syncStartText: String,
     isAuthenticated: Boolean,
     loggedInEmail: String?,
     authStatusMessage: String?,
@@ -31,6 +32,7 @@ fun SettingsScreen(
     onLoginSubmit: (email: String, password: String) -> Unit,
     onLogoutClick: () -> Unit,
     onSaveUrls: (apiUrl: String, webUrl: String) -> Unit,
+    onSetFreshStartNow: () -> Unit,
     onClearQueue: () -> Unit
 ) {
     var serverUrl by remember(currentServerUrl) { mutableStateOf(currentServerUrl) }
@@ -203,6 +205,37 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Save URLs", fontSize = 12.sp)
+                }
+            }
+        }
+
+        // Fresh Start Anchor Card
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Fresh Start Tracking Anchor",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+
+                Text(
+                    text = "Only SMS & UPI payments arriving after: $syncStartText are captured. Older historical messages are ignored.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+
+                Button(
+                    onClick = onSetFreshStartNow,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Set Fresh Start Point to Now & Clear Queue", fontSize = 12.sp)
                 }
             }
         }

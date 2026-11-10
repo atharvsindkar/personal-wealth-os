@@ -1,5 +1,5 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   TrendingUp,
   Landmark,
@@ -14,10 +14,12 @@ import {
   ShieldCheck,
   CheckCircle2,
   Info,
+  Pencil,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { DashboardOverview, FinancialHealthReport } from '../types';
+import { DashboardOverview, FinancialHealthReport, Category } from '../types';
 import {
   ResponsiveContainer,
   BarChart,
@@ -28,6 +30,31 @@ import {
 } from 'recharts';
 
 export const DashboardPage: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [editingRecent, setEditingRecent] = useState<DashboardOverview['recentTransactions'][number] | null>(null);
+  const [editDesc, setEditDesc] = useState('');
+  const [editMerchant, setEditMerchant] = useState('');
+  const [editCatId, setEditCatId] = useState('');
+
+  const { data: categories = [] } = useQuery<Category[]>({
+    queryKey: ['categories'],
+    queryFn: async () => {
+      const res = await api.get('/categories');
+      return res.data.data;
+    },
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: any }) => {
+      const res = await api.patch(`/transactions/${id}`, payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      setEditingRecent(null);
+    },
+  });
   const { data, isLoading, isError, refetch, isRefetching } = useQuery<DashboardOverview>({
     queryKey: ['dashboard-overview'],
     queryFn: async () => {
@@ -534,6 +561,7 @@ export const DashboardPage: React.FC = () => {
                   <th className="pb-3 font-medium">Category</th>
                   <th className="pb-3 font-medium">Date</th>
                   <th className="pb-3 font-medium text-right">Amount</th>
+                  <th className="pb-3 font-medium text-right">Edit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-light dark:divide-border-dark">
@@ -567,6 +595,20 @@ export const DashboardPage: React.FC = () => {
                       {tx.direction === 'DEBIT' ? '-' : '+'}
                       {tx.amountFormatted}
                     </td>
+                    <td className="py-3 text-right">
+                      <button
+                        onClick={() => {
+                          setEditingRecent(tx);
+                          setEditDesc(tx.description);
+                          setEditMerchant(tx.merchant || '');
+                          setEditCatId('');
+                        }}
+                        className="p-1 text-secondaryText-light dark:text-secondaryText-dark hover:text-accent dark:hover:text-white"
+                        title="Rename where you spent it"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -574,6 +616,91 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Quick Rename Modal */}
+      {editingRecent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark w-full max-w-sm rounded-2xl shadow-floating p-6 relative">
+            <button
+              onClick={() => setEditingRecent(null)}
+              className="absolute top-4 right-4 text-secondaryText-light dark:text-secondaryText-dark"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-sm font-bold text-primaryText-light dark:text-primaryText-dark mb-1">
+              Name Transaction
+            </h3>
+            <p className="text-xs text-secondaryText-light dark:text-secondaryText-dark mb-4">
+              {editingRecent.accountNickname} • {editingRecent.amountFormatted}
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                renameMutation.mutate({
+                  id: editingRecent.id,
+                  payload: {
+                    description: editDesc.trim(),
+                    merchant: editMerchant.trim() || null,
+                    ...(editCatId ? { categoryId: editCatId } : {}),
+                  },
+                });
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-medium mb-1">Where You Spent / Title</label>
+                <input
+                  type="text"
+                  required
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Merchant / Person</label>
+                <input
+                  type="text"
+                  value={editMerchant}
+                  onChange={(e) => setEditMerchant(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Category (Optional)</label>
+                <select
+                  value={editCatId}
+                  onChange={(e) => setEditCatId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg"
+                >
+                  <option value="">Keep current ({editingRecent.categoryName})</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingRecent(null)}
+                  className="px-3 py-1.5 text-xs text-secondaryText-light dark:text-secondaryText-dark"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={renameMutation.isPending}
+                  className="px-4 py-1.5 text-xs font-semibold text-white bg-accent dark:bg-white dark:text-black rounded-lg"
+                >
+                  {renameMutation.isPending ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

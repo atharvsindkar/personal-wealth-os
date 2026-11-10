@@ -105,3 +105,42 @@ export async function closeAccount(req: AuthenticatedRequest, res: Response): Pr
     data: account,
   });
 }
+
+export async function deleteAccount(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress;
+  const userAgent = req.headers['user-agent'];
+
+  const result = await accountService.deleteAccount({
+    userId: req.user!.id,
+    accountId: req.params.id,
+    ipAddress,
+    userAgent,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Bank account and associated history deleted',
+    data: result,
+  });
+}
+
+export async function freshStartReset(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress;
+  const userAgent = req.headers['user-agent'];
+  const includeAccounts = req.body?.includeAccounts === true;
+
+  const result = await accountService.freshStartReset({
+    userId: req.user!.id,
+    includeAccounts,
+    ipAddress,
+    userAgent,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: includeAccounts
+      ? 'Full fresh start complete: all accounts and history cleared.'
+      : 'Transaction history cleared for a fresh start.',
+    data: result,
+  });
+}

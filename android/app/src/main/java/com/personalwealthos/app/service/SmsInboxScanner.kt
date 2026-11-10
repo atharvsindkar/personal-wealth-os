@@ -2,6 +2,7 @@ package com.personalwealthos.app.service
 
 import android.Manifest
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
@@ -13,12 +14,39 @@ import kotlinx.coroutines.withContext
 
 object SmsInboxScanner {
 
+    const val PREF_SYNC_START_EPOCH = "sync_start_epoch"
+
     /**
-     * Scans the device SMS inbox for the last [daysBack] days, parses financial bank alerts locally,
-     * and stages any unseen transactions into the Room offline queue.
-     * Returns the count of newly detected transactions.
+     * Ensures sync_start_epoch exists. On first install or after a reset, defaults to "now"
+     * so historical SMS before your opening balance are NOT imported automatically.
      */
-    suspend fun scanRecentSms(context: Context, daysBack: Int = 30): Int = withContext(Dispatchers.IO) {
+    fun getOrInitSyncStartEpoch(prefs: SharedPreferences): Long {
+        val existing = prefs.getLong(PREF_SYNC_START_EPOCH, 0L)
+        if (existing > 0L) return existing
+        val now = System.currentTimeMillis()
+        prefs.edit().putLong(PREF_SYNC_START_EPOCH, now).apply()
+        return now
+    }
+
+    /**
+     * Resets the Fresh Start anchor to right now and clears local cached queue rows.
+     */
+    suspend fun resetFreshStartPoint(context: Context): Long = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        prefs.edit()
+            .putLong(PREF_SYNC_START_EPOCH, now)
+            .putString("last_sync_status", "Fresh start set — tracking new transactions from now")
+            .apply()
+        AppDatabase.getInstance(context).transactionDao().deleteAll()
+        return@withContext now
+    }
+
+    /**
+     * Scans the device SMS inbox strictly from [sync_start_epoch] forward (or a specific custom epoch),
+     * parses financial bank alerts locally, and stages unseen transactions into Room.
+     */
+    suspend fun scanRecentSms(context: Context, customStartEpoch: Long? = null): Int = withContext(Dispatchers.IO) {
         val hasReadSms = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.READ_SMS
@@ -26,8 +54,9 @@ object SmsInboxScanner {
 
         if (!hasReadSms) return@withContext 0
 
+        val prefs = context.getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
+        val cutoffMillis = customStartEpoch ?: getOrInitSyncStartEpoch(prefs)
         val database = AppDatabase.getInstance(context)
-        val cutoffMillis = System.currentTimeMillis() - (daysBack.toLong() * 24 * 60 * 60 * 1000)
         var newlyInserted = 0
 
         try {
@@ -57,6 +86,8 @@ object SmsInboxScanner {
                     val sender = if (addrIdx >= 0) cursor.getString(addrIdx) ?: "" else ""
                     val body = if (bodyIdx >= 0) cursor.getString(bodyIdx) ?: "" else ""
                     val timestamp = if (dateIdx >= 0) cursor.getLong(dateIdx) else System.currentTimeMillis()
+
+                    if (timestamp < cutoffMillis) continue
 
                     val parsed = TransactionParserEngine.parseSms(sender, body, timestamp) ?: continue
 
