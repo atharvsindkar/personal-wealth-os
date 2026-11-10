@@ -288,7 +288,7 @@ fun NativeDashboardScreen(
                         )
                     }
                     NeoBadge(
-                        text = "${String.format("%.1f", cf?.savingsRatePercentage ?: 0.0)}% SAVED",
+                        text = "${String.format(java.util.Locale.US, "%.1f", cf?.savingsRatePercentage ?: 0.0)}% SAVED",
                         bgColor = AccentSky
                     )
                 }

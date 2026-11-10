@@ -11,8 +11,8 @@ import {
   LogOut,
   Moon,
   Sun,
-  ShieldCheck,
 } from 'lucide-react';
+import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '../../context/AuthContext';
 
 interface SidebarProps {
@@ -43,9 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
     <aside className="w-64 bg-white/75 dark:bg-slate-900/80 backdrop-blur-xl border-r-2 border-gray-900 dark:border-slate-200/70 flex flex-col h-full select-none">
       {/* Brand Header */}
       <div className="h-16 flex items-center px-6 border-b-2 border-gray-900 dark:border-slate-200/70 gap-3">
-        <div className="w-9 h-9 rounded-xl bg-[#A3E635] border-2 border-gray-900 flex items-center justify-center text-gray-950 shadow-[2px_2px_0px_0px_#111827]">
-          <ShieldCheck className="w-5 h-5" />
-        </div>
+        <BrandLogo className="w-10 h-10 shrink-0" />
         <div>
           <span className="font-display font-bold text-sm tracking-wider uppercase text-primaryText-light dark:text-primaryText-dark">
             Wealth OS

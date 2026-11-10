@@ -84,14 +84,17 @@ fun NeoMeshBackground(
 @Composable
 fun NeoGlassCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = neoGlassColor(),
-    shadowColor: Color = neoShadowColor(),
-    borderColor: Color = neoBorderColor(),
+    containerColor: Color? = null,
+    shadowColor: Color? = null,
+    borderColor: Color? = null,
     cornerRadius: Dp = 18.dp,
     shadowOffset: Dp = 4.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val resolvedContainer = containerColor ?: neoGlassColor()
+    val resolvedShadow = shadowColor ?: neoShadowColor()
+    val resolvedBorder = borderColor ?: neoBorderColor()
     val shape = RoundedCornerShape(cornerRadius)
 
     Box(
@@ -104,7 +107,7 @@ fun NeoGlassCard(
                 .matchParentSize()
                 .offset(x = shadowOffset, y = shadowOffset)
                 .clip(shape)
-                .background(shadowColor)
+                .background(resolvedShadow)
         )
 
         // Foreground Translucent Glass Container
@@ -115,12 +118,12 @@ fun NeoGlassCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            containerColor.copy(alpha = (containerColor.alpha + 0.12f).coerceAtMost(0.95f)),
-                            containerColor
+                            resolvedContainer.copy(alpha = (resolvedContainer.alpha + 0.12f).coerceAtMost(0.95f)),
+                            resolvedContainer
                         )
                     )
                 )
-                .border(BorderStroke(2.dp, borderColor), shape)
+                .border(BorderStroke(2.dp, resolvedBorder), shape)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(16.dp),
             content = content

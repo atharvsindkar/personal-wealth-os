@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, Lock, Mail, ArrowRight, Loader2 } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Loader2 } from 'lucide-react';
+import { BrandLogo } from '../components/common/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
@@ -36,9 +37,7 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-sm">
         {/* Brand / Logo */}
         <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-[#A3E635] border-2 border-gray-900 mx-auto flex items-center justify-center text-gray-950 shadow-[4px_4px_0px_0px_#111827] mb-3">
-            <ShieldCheck className="w-7 h-7" />
-          </div>
+          <BrandLogo className="w-16 h-16 mx-auto mb-3" />
           <h1 className="font-display text-2xl font-bold tracking-tight text-primaryText-light dark:text-primaryText-dark">
             Personal Wealth OS
           </h1>

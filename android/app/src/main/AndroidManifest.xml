@@ -16,9 +16,9 @@
     <application
         android:name=".WealthOsApp"
         android:allowBackup="false"
-        android:icon="@android:drawable/ic_secure"
+        android:icon="@mipmap/ic_launcher"
         android:label="Wealth OS"
-        android:roundIcon="@android:drawable/ic_secure"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
         tools:targetApi="35">
