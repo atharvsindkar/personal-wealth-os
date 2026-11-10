@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -24,31 +23,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun bentoSurfaceColor(): Color = if (isSystemInDarkTheme()) SurfaceDark else SurfaceLight
+fun bentoSurfaceColor(): Color = if (LocalBentoDarkTheme.current) SurfaceDark else SurfaceLight
 
 @Composable
-fun bentoSubtleColor(): Color = if (isSystemInDarkTheme()) SurfaceSubtleDark else SurfaceSubtleLight
+fun bentoSubtleColor(): Color = if (LocalBentoDarkTheme.current) SurfaceSubtleDark else SurfaceSubtleLight
 
 @Composable
-fun bentoBorderColor(): Color = if (isSystemInDarkTheme()) BorderDark else BorderLight
+fun bentoBorderColor(): Color = if (LocalBentoDarkTheme.current) BorderDark else BorderLight
 
 @Composable
-fun bentoPrimaryTextColor(): Color = if (isSystemInDarkTheme()) TextPrimaryDark else TextPrimaryLight
+fun bentoPrimaryTextColor(): Color = if (LocalBentoDarkTheme.current) TextPrimaryDark else TextPrimaryLight
 
 @Composable
-fun bentoSecondaryTextColor(): Color = if (isSystemInDarkTheme()) TextSecondaryDark else TextSecondaryLight
+fun bentoSecondaryTextColor(): Color = if (LocalBentoDarkTheme.current) TextSecondaryDark else TextSecondaryLight
 
 @Composable
-fun bentoMintTint(): Color = if (isSystemInDarkTheme()) MintTintDark else MintTintLight
+fun bentoMintTint(): Color = if (LocalBentoDarkTheme.current) MintTintDark else MintTintLight
 
 @Composable
-fun bentoRedTint(): Color = if (isSystemInDarkTheme()) RedTintDark else RedTintLight
+fun bentoRedTint(): Color = if (LocalBentoDarkTheme.current) RedTintDark else RedTintLight
 
 @Composable
-fun bentoBlueTint(): Color = if (isSystemInDarkTheme()) BlueTintDark else BlueTintLight
+fun bentoBlueTint(): Color = if (LocalBentoDarkTheme.current) BlueTintDark else BlueTintLight
 
 @Composable
-fun bentoAmberTint(): Color = if (isSystemInDarkTheme()) AmberTintDark else AmberTintLight
+fun bentoAmberTint(): Color = if (LocalBentoDarkTheme.current) AmberTintDark else AmberTintLight
 
 @Composable
 fun BentoCard(
@@ -98,7 +97,7 @@ fun BentoPrimaryButton(
     containerColor: Color? = null,
     contentColor: Color? = null
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalBentoDarkTheme.current
     val bg = containerColor ?: if (dark) SurfaceLight else ObsidianPrimary
     val fg = contentColor ?: if (dark) ObsidianPrimary else Color.White
 
@@ -188,7 +187,7 @@ fun BentoPill(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalBentoDarkTheme.current
     val bg = when {
         selected && dark -> SurfaceLight
         selected && !dark -> ObsidianPrimary

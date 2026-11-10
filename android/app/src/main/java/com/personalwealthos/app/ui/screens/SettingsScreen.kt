@@ -25,10 +25,12 @@ fun SettingsScreen(
     currentServerUrl: String,
     deviceFingerprint: String,
     syncStartText: String,
+    themeMode: String,
     isAuthenticated: Boolean,
     loggedInEmail: String?,
     authStatusMessage: String?,
     isLoggingIn: Boolean,
+    onThemeModeChange: (String) -> Unit,
     onLoginSubmit: (email: String, password: String) -> Unit,
     onLogoutClick: () -> Unit,
     onSaveServerUrl: (apiUrl: String) -> Unit,
@@ -53,6 +55,34 @@ fun SettingsScreen(
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // 0. APPEARANCE (LIGHT / DARK / SYSTEM)
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                BentoIconBadge(
+                    icon = if (LocalBentoDarkTheme.current) Icons.Default.DarkMode else Icons.Default.LightMode,
+                    tintColor = CobaltAccent,
+                    containerColor = bentoBlueTint()
+                )
+                Column {
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                    Text(
+                        text = "Choose Light, Dark, or follow System theme",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textSecondary
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BentoPill(label = "System", selected = themeMode == "system", onClick = { onThemeModeChange("system") })
+                BentoPill(label = "Light", selected = themeMode == "light", leadingIcon = Icons.Default.LightMode, onClick = { onThemeModeChange("light") })
+                BentoPill(label = "Dark", selected = themeMode == "dark", leadingIcon = Icons.Default.DarkMode, onClick = { onThemeModeChange("dark") })
+            }
+        }
+
         // 1. CLOUD ACCOUNT AUTHENTICATION
         BentoCard(contentPadding = PaddingValues(18.dp)) {
             Row(

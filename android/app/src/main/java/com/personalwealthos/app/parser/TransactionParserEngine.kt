@@ -15,9 +15,13 @@ object TransactionParserEngine {
     private val AXIS_REGEX = Pattern.compile("(?i)(AXISBK|AXISBN|AXIS)")
     private val KOTAK_REGEX = Pattern.compile("(?i)(KOTAKB|KOTAK)")
     private val INDIAN_BANK_REGEX = Pattern.compile("(?i)(INDBNK|INDIANB|INDIAN BANK)")
+    private val IPPB_REGEX = Pattern.compile("(?i)(IPPBMB|IPPB|POSTBK|INDIAPOST|INDIA\\s*POST|POST\\s*BANK)")
 
-    private val DEBIT_KEYWORDS = listOf("debited", "spent", "paid", "sent", "withdrawn", "deducted", "dr.")
-    private val CREDIT_KEYWORDS = listOf("credited", "received", "deposited", "refunded", "cr.")
+    // Use word-boundary regexes so standalone "Debit" / "Credit" (e.g. IPPB SMS) work cleanly,
+    // while ignoring phrases like "debit card" or "credit card" by themselves.
+    private val DEBIT_PATTERN = Pattern.compile("(?i)\\b(?:debited|debit(?!\\s*card)|spent|paid|sent|withdrawn|deducted|dr\\.?)\\b")
+    private val CREDIT_PATTERN = Pattern.compile("(?i)\\b(?:credited|credit(?!\\s*card)|received|deposited|refunded|cr\\.?)\\b")
+    private val PERSONAL_PHONE_SENDER_REGEX = Pattern.compile("^(?:\\+?91|0)?[6-9]\\d{9}$")
 
     // Supported UPI App Package Names
     const val PKG_GPAY = "com.google.android.apps.nbu.paisa.user"
@@ -28,44 +32,76 @@ object TransactionParserEngine {
 
     fun parseSms(sender: String, body: String, timestamp: Long): ParsedTransaction? {
         val cleanBody = body.trim()
+        val cleanSender = sender.trim()
         if (cleanBody.isBlank()) return null
 
-        // 1. Filter out non-financial messages (OTP, balance inquiry, loan offers)
-        if (cleanBody.contains("OTP", ignoreCase = true) ||
+        // 0. Ignore SMS from personal 10-digit mobile numbers (real bank alerts use DLT headers)
+        if (cleanSender.isNotEmpty() && PERSONAL_PHONE_SENDER_REGEX.matcher(cleanSender.replace(" ", "").replace("-", "")).matches()) {
+            return null
+        }
+
+        // 1. Filter out OTP, future/pending payout promises, and spam/phishing bait
+        val isOtpOrOffer = cleanBody.contains("OTP", ignoreCase = true) ||
             cleanBody.contains("verification code", ignoreCase = true) ||
             cleanBody.contains("pre-approved", ignoreCase = true) ||
             cleanBody.contains("apply now", ignoreCase = true) ||
             cleanBody.contains("congratulations", ignoreCase = true) ||
-            cleanBody.contains("due date", ignoreCase = true) && !hasAnyKeyword(cleanBody, DEBIT_KEYWORDS + CREDIT_KEYWORDS)
-        ) {
+            (cleanBody.contains("due date", ignoreCase = true) && !hasDebitKeyword(cleanBody) && !hasCreditKeyword(cleanBody))
+
+        val isPendingOrFutureNotice = cleanBody.contains("will be credited", ignoreCase = true) ||
+            cleanBody.contains("will be debited", ignoreCase = true) ||
+            cleanBody.contains("payout request", ignoreCase = true) ||
+            cleanBody.contains("subject to", ignoreCase = true) ||
+            cleanBody.contains("scheduled to be", ignoreCase = true) ||
+            cleanBody.contains("likely to be", ignoreCase = true) ||
+            cleanBody.contains("if approved", ignoreCase = true)
+
+        val isSpamOrPhishing = cleanBody.contains("cutt.ly", ignoreCase = true) ||
+            cleanBody.contains("bit.ly", ignoreCase = true) ||
+            cleanBody.contains("tinyurl", ignoreCase = true) ||
+            cleanBody.contains("rb.gy", ignoreCase = true) ||
+            cleanBody.contains("shorturl", ignoreCase = true) ||
+            cleanBody.contains("withdrawal within", ignoreCase = true) ||
+            cleanBody.contains("bonus", ignoreCase = true) ||
+            cleanBody.contains("click:", ignoreCase = true) ||
+            cleanBody.contains("click here", ignoreCase = true) ||
+            cleanBody.contains("claim now", ignoreCase = true) ||
+            cleanBody.contains("lottery", ignoreCase = true) ||
+            cleanBody.contains("free gift", ignoreCase = true) ||
+            cleanBody.contains("dearstud", ignoreCase = true) ||
+            cleanBody.contains("dear student", ignoreCase = true)
+
+        if (isOtpOrOffer || isPendingOrFutureNotice || isSpamOrPhishing) {
             return null
         }
 
         // Try Bank-specific parsers
         return when {
-            HDFC_REGEX.matcher(sender).find() || cleanBody.contains("HDFC Bank", ignoreCase = true) || cleanBody.contains("HDFC", ignoreCase = true) ->
+            HDFC_REGEX.matcher(cleanSender).find() || cleanBody.contains("HDFC Bank", ignoreCase = true) || cleanBody.contains("HDFC", ignoreCase = true) ->
                 parseHdfcSms(cleanBody, timestamp)
-            SBI_REGEX.matcher(sender).find() || cleanBody.contains("State Bank", ignoreCase = true) || cleanBody.contains("SBI", ignoreCase = true) ->
+            SBI_REGEX.matcher(cleanSender).find() || cleanBody.contains("State Bank", ignoreCase = true) || cleanBody.contains("SBI", ignoreCase = true) ->
                 parseSbiSms(cleanBody, timestamp)
-            ICICI_REGEX.matcher(sender).find() || cleanBody.contains("ICICI Bank", ignoreCase = true) || cleanBody.contains("ICICI", ignoreCase = true) ->
+            ICICI_REGEX.matcher(cleanSender).find() || cleanBody.contains("ICICI Bank", ignoreCase = true) || cleanBody.contains("ICICI", ignoreCase = true) ->
                 parseIciciSms(cleanBody, timestamp)
-            AXIS_REGEX.matcher(sender).find() || cleanBody.contains("Axis Bank", ignoreCase = true) || cleanBody.contains("Axis", ignoreCase = true) ->
+            AXIS_REGEX.matcher(cleanSender).find() || cleanBody.contains("Axis Bank", ignoreCase = true) || cleanBody.contains("Axis", ignoreCase = true) ->
                 parseAxisSms(cleanBody, timestamp)
-            KOTAK_REGEX.matcher(sender).find() || cleanBody.contains("Kotak", ignoreCase = true) ->
+            KOTAK_REGEX.matcher(cleanSender).find() || cleanBody.contains("Kotak", ignoreCase = true) ->
                 parseNamedBankSms("Kotak Mahindra Bank", "KOTAK", cleanBody, timestamp)
-            INDIAN_BANK_REGEX.matcher(sender).find() || cleanBody.contains("Indian Bank", ignoreCase = true) ->
+            INDIAN_BANK_REGEX.matcher(cleanSender).find() || cleanBody.contains("Indian Bank", ignoreCase = true) ->
                 parseNamedBankSms("Indian Bank", "INDBNK", cleanBody, timestamp)
+            IPPB_REGEX.matcher(cleanSender).find() || IPPB_REGEX.matcher(cleanBody).find() ->
+                parseNamedBankSms("India Post Payments Bank", "IPPB", cleanBody, timestamp)
             else -> {
-                val detected = detectOtherBankName(sender, cleanBody)
+                val detected = detectOtherBankName(cleanSender, cleanBody)
                 if (detected != null) parseNamedBankSms(detected.first, detected.second, cleanBody, timestamp)
                 else parseGenericBankSms(cleanBody, timestamp)
             }
         }
     }
 
-    private fun hasAnyKeyword(text: String, keywords: List<String>): Boolean {
-        return keywords.any { text.contains(it, ignoreCase = true) }
-    }
+    private fun hasDebitKeyword(text: String): Boolean = DEBIT_PATTERN.matcher(text).find()
+
+    private fun hasCreditKeyword(text: String): Boolean = CREDIT_PATTERN.matcher(text).find()
 
     private fun detectOtherBankName(sender: String, body: String): Pair<String, String>? {
         val hay = "$sender $body"
@@ -120,8 +156,8 @@ object TransactionParserEngine {
 
     private fun parseNamedBankSms(bankDisplayName: String, hashPrefix: String, body: String, timestamp: Long): ParsedTransaction? {
         val amount = extractAmount(body) ?: return null
-        val isDebit = hasAnyKeyword(body, DEBIT_KEYWORDS)
-        val isCredit = hasAnyKeyword(body, CREDIT_KEYWORDS)
+        val isDebit = hasDebitKeyword(body)
+        val isCredit = hasCreditKeyword(body)
         if (!isDebit && !isCredit) return null
 
         val accountLastFour = extractAccountLastFour(body)
@@ -148,8 +184,8 @@ object TransactionParserEngine {
 
     private fun parseGenericBankSms(body: String, timestamp: Long): ParsedTransaction? {
         val amount = extractAmount(body) ?: return null
-        val isDebit = hasAnyKeyword(body, DEBIT_KEYWORDS)
-        val isCredit = hasAnyKeyword(body, CREDIT_KEYWORDS)
+        val isDebit = hasDebitKeyword(body)
+        val isCredit = hasCreditKeyword(body)
         if (!isDebit && !isCredit) return null
 
         // Require at least a bank/account/UPI indicator so random non-bank SMS aren't captured

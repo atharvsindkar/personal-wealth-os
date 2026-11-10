@@ -29,16 +29,20 @@ import com.personalwealthos.app.ui.theme.*
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+private val ALL_ACCOUNT_TYPES = listOf("SAVINGS", "CURRENT", "SALARY", "CASH", "CREDIT_CARD", "OTHER")
+
 @Composable
 fun NativeDashboardScreen(
     serverUrl: String,
     authToken: String?,
     refreshSignal: Int,
+    onToggleTheme: () -> Unit,
     onNavigateSettings: () -> Unit,
     onNavigateLedger: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var overview by remember { mutableStateOf<DashboardOverviewDto?>(null) }
+    var allAccounts by remember { mutableStateOf<List<BankAccountDto>>(emptyList()) }
     var healthReport by remember { mutableStateOf<FinancialHealthReportDto?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -52,6 +56,14 @@ fun NativeDashboardScreen(
     var accountType by remember { mutableStateOf("SAVINGS") }
     var openingBalance by remember { mutableStateOf("0") }
     var isSubmittingBank by remember { mutableStateOf(false) }
+
+    // Edit / Manage Bank Dialog
+    var accountToEdit by remember { mutableStateOf<BankAccountDto?>(null) }
+    var editBankName by remember { mutableStateOf("") }
+    var editNickname by remember { mutableStateOf("") }
+    var editLastFour by remember { mutableStateOf("") }
+    var editAccountType by remember { mutableStateOf("SAVINGS") }
+    var isUpdatingAccount by remember { mutableStateOf(false) }
 
     // Delete Account Dialog
     var accountToDelete by remember { mutableStateOf<BankAccountDto?>(null) }
@@ -67,6 +79,7 @@ fun NativeDashboardScreen(
         val token = authToken?.trim().orEmpty()
         if (token.isEmpty()) {
             overview = null
+            allAccounts = emptyList()
             healthReport = null
             errorMessage = null
             return
@@ -79,9 +92,19 @@ fun NativeDashboardScreen(
                 val bearer = "Bearer $token"
                 val res = api.getDashboardOverview(bearer)
                 if (res.isSuccessful && res.body()?.data != null) {
-                    overview = res.body()!!.data
+                    val data = res.body()!!.data!!
+                    overview = data
+                    allAccounts = data.accounts
                 } else {
                     errorMessage = res.body()?.message ?: "Server error (${res.code()})"
+                }
+
+                try {
+                    val acctRes = api.listAccounts(bearer)
+                    if (acctRes.isSuccessful && acctRes.body()?.data != null) {
+                        allAccounts = acctRes.body()!!.data!!
+                    }
+                } catch (_: Exception) {
                 }
 
                 try {
@@ -90,7 +113,6 @@ fun NativeDashboardScreen(
                         healthReport = insRes.body()!!.data
                     }
                 } catch (_: Exception) {
-                    // Optional secondary telemetry
                 }
             } catch (e: Exception) {
                 errorMessage = e.localizedMessage ?: "Network unavailable"
@@ -104,10 +126,12 @@ fun NativeDashboardScreen(
         loadDashboard()
     }
 
+    val isDark = LocalBentoDarkTheme.current
     val textPrimary = bentoPrimaryTextColor()
     val textSecondary = bentoSecondaryTextColor()
     val subtleBg = bentoSubtleColor()
     val borderColor = bentoBorderColor()
+    val surfaceBg = bentoSurfaceColor()
 
     LazyColumn(
         modifier = Modifier
@@ -123,7 +147,7 @@ fun NativeDashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Personal Wealth OS",
                         style = MaterialTheme.typography.headlineMedium,
@@ -136,29 +160,50 @@ fun NativeDashboardScreen(
                     )
                 }
 
-                Surface(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .clickable { loadDashboard() },
-                    shape = CircleShape,
-                    color = bentoSurfaceColor(),
-                    border = BorderStroke(1.dp, borderColor)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = CobaltAccent
-                            )
-                        } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onToggleTheme),
+                        shape = CircleShape,
+                        color = surfaceBg,
+                        border = BorderStroke(1.dp, borderColor)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh",
+                                imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = "Toggle Light/Dark Mode",
                                 tint = textPrimary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { loadDashboard() },
+                        shape = CircleShape,
+                        color = surfaceBg,
+                        border = BorderStroke(1.dp, borderColor)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = CobaltAccent
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Refresh",
+                                    tint = textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -184,23 +229,14 @@ fun NativeDashboardScreen(
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(
-                            onClick = { actionFeedback = null },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Dismiss",
-                                tint = PositiveGreen,
-                                modifier = Modifier.size(16.dp)
-                            )
+                        IconButton(onClick = { actionFeedback = null }, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = PositiveGreen, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
             }
         }
 
-        // Unauthenticated State
         if (authToken.isNullOrBlank()) {
             item {
                 BentoCard(contentPadding = PaddingValues(22.dp)) {
@@ -212,14 +248,10 @@ fun NativeDashboardScreen(
                         iconSize = 24.dp
                     )
                     Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "Connect your vault",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = textPrimary
-                    )
+                    Text("Connect your vault", style = MaterialTheme.typography.titleLarge, color = textPrimary)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Sign in inside Settings to view live balances across Kotak, SBI, Indian Bank, auto-synced UPI telemetry, and wealth analytics.",
+                        "Sign in inside Settings to view live balances across your banks, manage Gold/FDs/Investments/Loans, and auto-sync SMS/UPI.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = textSecondary
                     )
@@ -242,17 +274,9 @@ fun NativeDashboardScreen(
                     borderColor = NegativeRed.copy(alpha = 0.35f),
                     contentPadding = PaddingValues(16.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = NegativeRed)
-                        Text(
-                            text = errorMessage!!,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = NegativeRed,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Text(errorMessage!!, style = MaterialTheme.typography.bodyMedium, color = NegativeRed, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -262,17 +286,10 @@ fun NativeDashboardScreen(
         if (data == null && isLoading) {
             item {
                 BentoCard(contentPadding = PaddingValues(28.dp)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = CobaltAccent, strokeWidth = 2.5.dp)
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Syncing live cloud balances...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = textSecondary
-                        )
+                        Text("Syncing live cloud balances...", style = MaterialTheme.typography.bodyMedium, color = textSecondary)
                     }
                 }
             }
@@ -288,20 +305,15 @@ fun NativeDashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Total Net Worth",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = textSecondary
-                        )
+                        Text("Total Net Worth", style = MaterialTheme.typography.labelLarge, color = textSecondary)
                         BentoTag(
-                            text = "${data.accounts.size} Banks Linked",
+                            text = "${allAccounts.count { it.status == "ACTIVE" }} Active Banks",
                             containerColor = bentoBlueTint(),
                             contentColor = CobaltAccent
                         )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
-
                     Text(
                         text = data.netWorth.formatted,
                         style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
@@ -310,21 +322,10 @@ fun NativeDashboardScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            color = subtleBg
-                        ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = subtleBg) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Total Assets",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = textSecondary
-                                )
+                                Text("Total Assets", style = MaterialTheme.typography.labelSmall, color = textSecondary)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = data.totalAssets.formatted,
@@ -335,17 +336,9 @@ fun NativeDashboardScreen(
                             }
                         }
 
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            color = subtleBg
-                        ) {
+                        Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = subtleBg) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Liabilities",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = textSecondary
-                                )
+                                Text("Liabilities", style = MaterialTheme.typography.labelSmall, color = textSecondary)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = data.totalLiabilities.formatted,
@@ -361,20 +354,9 @@ fun NativeDashboardScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         HorizontalDivider(thickness = 1.dp, color = borderColor)
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Liquid Banks: ${breakdown.bankBalance}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = textSecondary
-                            )
-                            Text(
-                                text = "Invested: ${breakdown.investments}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = textSecondary
-                            )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Liquid Banks: ${breakdown.bankBalance}", style = MaterialTheme.typography.labelMedium, color = textSecondary)
+                            Text("Invested: ${breakdown.investments}", style = MaterialTheme.typography.labelMedium, color = textSecondary)
                         }
                     }
                 }
@@ -386,27 +368,11 @@ fun NativeDashboardScreen(
                     ?: (55 + (data.cashFlow.savingsRatePercentage * 0.45)).roundToInt().coerceIn(25, 96)
                 val band = healthReport?.scoreBand ?: if (computedScore >= 75) "STRONG" else "STEADY"
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Cash Flow Tile
-                    BentoCard(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(16.dp)
-                    ) {
-                        Text(
-                            text = data.cashFlow.monthName.ifBlank { "This Month" },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = textSecondary
-                        )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BentoCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
+                        Text(data.cashFlow.monthName.ifBlank { "This Month" }, style = MaterialTheme.typography.labelLarge, color = textSecondary)
                         Spacer(modifier = Modifier.height(10.dp))
-
-                        Text(
-                            text = "Income",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = textSecondary
-                        )
+                        Text("Income", style = MaterialTheme.typography.labelSmall, color = textSecondary)
                         Text(
                             text = data.cashFlow.incomeFormatted,
                             style = MaterialTheme.typography.titleMedium,
@@ -415,14 +381,8 @@ fun NativeDashboardScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-
                         Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = "Expense",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = textSecondary
-                        )
+                        Text("Expense", style = MaterialTheme.typography.labelSmall, color = textSecondary)
                         Text(
                             text = data.cashFlow.expenseFormatted,
                             style = MaterialTheme.typography.titleMedium,
@@ -431,7 +391,6 @@ fun NativeDashboardScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-
                         Spacer(modifier = Modifier.height(10.dp))
                         BentoTag(
                             text = "${"%.0f".format(data.cashFlow.savingsRatePercentage)}% Saved",
@@ -440,38 +399,14 @@ fun NativeDashboardScreen(
                         )
                     }
 
-                    // Health Score Gauge Tile
-                    BentoCard(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Health Score",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = textSecondary
-                            )
-                        }
+                    BentoCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
+                        Text("Health Score", style = MaterialTheme.typography.labelLarge, color = textSecondary)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            BentoHealthArcGauge(
-                                score = computedScore,
-                                size = 90.dp,
-                                strokeWidth = 9.dp
-                            )
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            BentoHealthArcGauge(score = computedScore, size = 90.dp, strokeWidth = 9.dp)
                         }
                         Spacer(modifier = Modifier.height(6.dp))
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             BentoTag(
                                 text = band,
                                 containerColor = if (computedScore >= 75) bentoMintTint() else bentoBlueTint(),
@@ -482,24 +417,23 @@ fun NativeDashboardScreen(
                 }
             }
 
-            // 3. BANK ACCOUNTS HORIZONTAL BENTO STRIP
+            // 3. BANK ACCOUNTS HORIZONTAL BENTO STRIP (Tap card to Edit / Deactivate / Delete)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Bank Accounts",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = textPrimary
-                    )
+                    Column {
+                        Text("Bank Accounts", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                        Text("Tap a card to edit, deactivate, or delete", style = MaterialTheme.typography.labelSmall, color = textSecondary)
+                    }
                     Surface(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .clickable { showAddBankDialog = true },
                         shape = RoundedCornerShape(50),
-                        color = bentoSurfaceColor(),
+                        color = surfaceBg,
                         border = BorderStroke(1.dp, borderColor)
                     ) {
                         Row(
@@ -507,46 +441,22 @@ fun NativeDashboardScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                tint = CobaltAccent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Add Bank",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CobaltAccent,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Icon(Icons.Default.Add, contentDescription = null, tint = CobaltAccent, modifier = Modifier.size(16.dp))
+                            Text("Add Bank", style = MaterialTheme.typography.labelMedium, color = CobaltAccent, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
 
-            if (data.accounts.isEmpty()) {
+            if (allAccounts.isEmpty()) {
                 item {
-                    BentoCard(
-                        onClick = { showAddBankDialog = true },
-                        contentPadding = PaddingValues(20.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            BentoIconBadge(
-                                icon = Icons.Default.AccountBalance,
-                                tintColor = CobaltAccent,
-                                containerColor = bentoBlueTint()
-                            )
+                    BentoCard(onClick = { showAddBankDialog = true }, contentPadding = PaddingValues(20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            BentoIconBadge(icon = Icons.Default.AccountBalance, tintColor = CobaltAccent, containerColor = bentoBlueTint())
                             Column(modifier = Modifier.weight(1f)) {
+                                Text("No accounts added yet", style = MaterialTheme.typography.titleMedium, color = textPrimary)
                                 Text(
-                                    text = "No accounts added yet",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = textPrimary
-                                )
-                                Text(
-                                    text = "Tap to add Kotak, SBI, Indian Bank or cash with your fresh opening balance.",
+                                    "Tap to add Kotak, SBI, Post Bank or cash with your fresh opening balance.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = textSecondary
                                 )
@@ -557,13 +467,18 @@ fun NativeDashboardScreen(
                 }
             } else {
                 item {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(end = 4.dp)
-                    ) {
-                        items(data.accounts, key = { it.id }) { acct ->
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 4.dp)) {
+                        items(allAccounts, key = { it.id }) { acct ->
+                            val isActive = acct.status.equals("ACTIVE", ignoreCase = true)
                             BentoCard(
-                                modifier = Modifier.width(214.dp),
+                                modifier = Modifier.width(220.dp),
+                                onClick = {
+                                    accountToEdit = acct
+                                    editBankName = acct.bankName
+                                    editNickname = acct.accountNickname
+                                    editLastFour = acct.lastFourDigits ?: ""
+                                    editAccountType = acct.accountType
+                                },
                                 contentPadding = PaddingValues(16.dp)
                             ) {
                                 Row(
@@ -573,30 +488,23 @@ fun NativeDashboardScreen(
                                 ) {
                                     BentoIconBadge(
                                         icon = Icons.Default.AccountBalance,
-                                        tintColor = CobaltAccent,
-                                        containerColor = bentoBlueTint(),
+                                        tintColor = if (isActive) CobaltAccent else textSecondary,
+                                        containerColor = if (isActive) bentoBlueTint() else subtleBg,
                                         size = 36.dp,
                                         iconSize = 18.dp
                                     )
-                                    IconButton(
-                                        onClick = { accountToDelete = acct },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.DeleteOutline,
-                                            contentDescription = "Delete Account",
-                                            tint = textSecondary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    BentoTag(
+                                        text = if (isActive) acct.accountType else acct.status,
+                                        containerColor = if (isActive) bentoMintTint() else bentoAmberTint(),
+                                        contentColor = if (isActive) PositiveGreen else AmberAccent
+                                    )
                                 }
 
                                 Spacer(modifier = Modifier.height(12.dp))
-
                                 Text(
                                     text = acct.accountNickname,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = textPrimary,
+                                    color = if (isActive) textPrimary else textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -609,14 +517,26 @@ fun NativeDashboardScreen(
                                 )
 
                                 Spacer(modifier = Modifier.height(12.dp))
-
-                                Text(
-                                    text = acct.currentBalanceFormatted,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = acct.currentBalanceFormatted,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isActive) textPrimary else textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Manage Account",
+                                        tint = textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -630,11 +550,7 @@ fun NativeDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Recent Activity",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = textPrimary
-                    )
+                    Text("Recent Activity", style = MaterialTheme.typography.titleMedium, color = textPrimary)
                     Text(
                         text = "See all →",
                         style = MaterialTheme.typography.labelLarge,
@@ -650,14 +566,10 @@ fun NativeDashboardScreen(
             if (data.recentTransactions.isEmpty()) {
                 item {
                     BentoCard(contentPadding = PaddingValues(20.dp)) {
-                        Text(
-                            text = "No transactions recorded yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = textPrimary
-                        )
+                        Text("No transactions recorded yet", style = MaterialTheme.typography.titleMedium, color = textPrimary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Once UPI or Bank SMS arrives after your fresh-start anchor, it will auto-sync right here.",
+                            "Once UPI or Bank SMS arrives after your fresh-start anchor, it will auto-sync right here.",
                             style = MaterialTheme.typography.bodySmall,
                             color = textSecondary
                         )
@@ -742,16 +654,14 @@ fun NativeDashboardScreen(
         AlertDialog(
             onDismissRequest = { if (!isSubmittingBank) showAddBankDialog = false },
             shape = RoundedCornerShape(24.dp),
-            containerColor = bentoSurfaceColor(),
-            title = {
-                Text("Add Bank Account", style = MaterialTheme.typography.titleLarge, color = textPrimary)
-            },
+            containerColor = surfaceBg,
+            title = { Text("Add Bank Account", style = MaterialTheme.typography.titleLarge, color = textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = bankName,
                         onValueChange = { bankName = it },
-                        label = { Text("Bank Name (e.g. Kotak, SBI)") },
+                        label = { Text("Bank Name (e.g. Post Bank, SBI)") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -784,13 +694,9 @@ fun NativeDashboardScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("SAVINGS", "CURRENT", "CASH").forEach { type ->
-                            BentoPill(
-                                label = type,
-                                selected = accountType == type,
-                                onClick = { accountType = type }
-                            )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ALL_ACCOUNT_TYPES) { type ->
+                            BentoPill(label = type, selected = accountType == type, onClick = { accountType = type })
                         }
                     }
                 }
@@ -805,8 +711,7 @@ fun NativeDashboardScreen(
                         scope.launch {
                             isSubmittingBank = true
                             try {
-                                val api = ApiClient.create(serverUrl)
-                                val res = api.createAccount(
+                                val res = ApiClient.create(serverUrl).createAccount(
                                     "Bearer $token",
                                     CreateAccountRequest(
                                         bankName = bankName.trim(),
@@ -844,12 +749,145 @@ fun NativeDashboardScreen(
         )
     }
 
+    // EDIT / DEACTIVATE / DELETE BANK MODAL
+    accountToEdit?.let { acct ->
+        val isActive = acct.status.equals("ACTIVE", ignoreCase = true)
+        AlertDialog(
+            onDismissRequest = { if (!isUpdatingAccount) accountToEdit = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = surfaceBg,
+            title = { Text("Manage Bank Account", style = MaterialTheme.typography.titleLarge, color = textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editBankName,
+                        onValueChange = { editBankName = it },
+                        label = { Text("Bank Name") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editNickname,
+                        onValueChange = { editNickname = it },
+                        label = { Text("Nickname") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editLastFour,
+                        onValueChange = { if (it.length <= 4) editLastFour = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Last 4 Digits") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ALL_ACCOUNT_TYPES) { type ->
+                            BentoPill(label = type, selected = editAccountType == type, onClick = { editAccountType = type })
+                        }
+                    }
+
+                    HorizontalDivider(thickness = 1.dp, color = borderColor)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        BentoSecondaryButton(
+                            text = if (isActive) "Deactivate" else "Reactivate",
+                            contentColor = if (isActive) AmberAccent else PositiveGreen,
+                            borderColor = if (isActive) AmberAccent.copy(alpha = 0.4f) else PositiveGreen.copy(alpha = 0.4f),
+                            enabled = !isUpdatingAccount,
+                            onClick = {
+                                val token = authToken?.trim().orEmpty()
+                                scope.launch {
+                                    isUpdatingAccount = true
+                                    try {
+                                        val api = ApiClient.create(serverUrl)
+                                        val res = if (isActive) {
+                                            api.deactivateAccount("Bearer $token", acct.id)
+                                        } else {
+                                            api.updateAccount("Bearer $token", acct.id, UpdateAccountRequest(status = "ACTIVE"))
+                                        }
+                                        if (res.isSuccessful) {
+                                            actionFeedback = if (isActive) "Deactivated ${acct.accountNickname}." else "Reactivated ${acct.accountNickname}."
+                                            accountToEdit = null
+                                            loadDashboard()
+                                        } else {
+                                            errorMessage = res.body()?.message ?: "Status update failed"
+                                        }
+                                    } catch (e: Exception) {
+                                        errorMessage = e.localizedMessage ?: "Network error"
+                                    } finally {
+                                        isUpdatingAccount = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        BentoSecondaryButton(
+                            text = "Delete",
+                            contentColor = NegativeRed,
+                            borderColor = NegativeRed.copy(alpha = 0.4f),
+                            enabled = !isUpdatingAccount,
+                            onClick = {
+                                accountToEdit = null
+                                accountToDelete = acct
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                BentoPrimaryButton(
+                    text = if (isUpdatingAccount) "Saving..." else "Save",
+                    enabled = !isUpdatingAccount && editBankName.isNotBlank(),
+                    onClick = {
+                        val token = authToken?.trim().orEmpty()
+                        scope.launch {
+                            isUpdatingAccount = true
+                            try {
+                                val res = ApiClient.create(serverUrl).updateAccount(
+                                    "Bearer $token",
+                                    acct.id,
+                                    UpdateAccountRequest(
+                                        bankName = editBankName.trim(),
+                                        accountNickname = editNickname.trim().ifBlank { "${editBankName.trim()} Account" },
+                                        lastFourDigits = editLastFour.trim().ifBlank { null },
+                                        accountType = editAccountType
+                                    )
+                                )
+                                if (res.isSuccessful) {
+                                    actionFeedback = "Updated ${editNickname.trim()}."
+                                    accountToEdit = null
+                                    loadDashboard()
+                                } else {
+                                    errorMessage = res.body()?.message ?: "Update failed"
+                                }
+                            } catch (e: Exception) {
+                                errorMessage = e.localizedMessage ?: "Network error"
+                            } finally {
+                                isUpdatingAccount = false
+                            }
+                        }
+                    }
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { accountToEdit = null }, enabled = !isUpdatingAccount) {
+                    Text("Cancel", color = textSecondary)
+                }
+            }
+        )
+    }
+
     // DELETE ACCOUNT CONFIRMATION DIALOG
     accountToDelete?.let { acct ->
         AlertDialog(
             onDismissRequest = { if (!isDeletingAccount) accountToDelete = null },
             shape = RoundedCornerShape(24.dp),
-            containerColor = bentoSurfaceColor(),
+            containerColor = surfaceBg,
             title = { Text("Remove ${acct.accountNickname}?", color = textPrimary) },
             text = {
                 Text(
@@ -899,7 +937,7 @@ fun NativeDashboardScreen(
         AlertDialog(
             onDismissRequest = { if (!isRenamingTx) txToRename = null },
             shape = RoundedCornerShape(24.dp),
-            containerColor = bentoSurfaceColor(),
+            containerColor = surfaceBg,
             title = { Text("Rename Transaction", color = textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

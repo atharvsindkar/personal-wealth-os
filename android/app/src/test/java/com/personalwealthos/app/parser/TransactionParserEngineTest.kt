@@ -120,4 +120,29 @@ class TransactionParserEngineTest {
         )
         assertNull(whatsappNotif)
     }
+
+    @Test
+    fun testIppbPostBankUpiDebitSmsParsing() {
+        val sms = "A/C X9470 Debit Rs.1.00 for UPI to atharv sanjay  on 10-11-26 Ref 631496098145. Avl Bal Rs.262.99. If not you? SMS FREEZE \"full a/c\" to 7669034700-IPPB"
+        val parsed = TransactionParserEngine.parseSms("AX-IPPBMB-S", sms, 1794300000000L)
+
+        assertNotNull(parsed)
+        assertEquals("India Post Payments Bank", parsed!!.bankName)
+        assertEquals("9470", parsed.accountLastFour)
+        assertEquals(100L, parsed.amountPaise)
+        assertEquals(TransactionDirection.DEBIT, parsed.direction)
+        assertEquals("631496098145", parsed.referenceNumber)
+        assertEquals("atharv sanjay", parsed.merchant)
+    }
+
+    @Test
+    fun testIgnoresFuturePayoutRequestsAndSpamLinks() {
+        val futurePayout = "Dear Client AAAP794765 - Rs.71 of your Funds Payout Request will be credited to Bank A/C no.xxxx3652 by 03 Aug 2026 on 11:30AM subject to credit availability in your ledger. Please contact the Angel One team www.angelone.in/contact-us if you have not requested this funds payout."
+        val spamBonus = "Dearstud ent Your account has been credited with a Rs 3,000 bonus, available for withdrawal within 24 hours. Click: cutt.ly/atFnW3KM RegardsLTVPSC"
+        val personalNumber = "Rs. 500 credited to your A/c 1234"
+
+        assertNull(TransactionParserEngine.parseSms("ANGELONE", futurePayout, 1794300000000L))
+        assertNull(TransactionParserEngine.parseSms("LTVPSC", spamBonus, 1794300000000L))
+        assertNull(TransactionParserEngine.parseSms("+919876543210", personalNumber, 1794300000000L))
+    }
 }

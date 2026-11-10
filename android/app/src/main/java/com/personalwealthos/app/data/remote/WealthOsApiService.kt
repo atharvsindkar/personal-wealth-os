@@ -2,7 +2,9 @@ package com.personalwealthos.app.data.remote
 
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -11,8 +13,10 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
@@ -166,6 +170,15 @@ data class CreateAccountRequest(
     val lastFourDigits: String?,
     val accountType: String,
     val openingBalance: String,
+    val notes: String? = null
+)
+
+data class UpdateAccountRequest(
+    val bankName: String? = null,
+    val accountNickname: String? = null,
+    val lastFourDigits: String? = null,
+    val accountType: String? = null,
+    val status: String? = null,
     val notes: String? = null
 )
 
@@ -324,6 +337,177 @@ data class FinancialHealthReportDto(
 )
 
 // ---------------------------------------------------------------------------
+// FULL WEALTH CRUD, ANALYTICS & STATEMENT IMPORT DTOs
+// ---------------------------------------------------------------------------
+data class AssetItemDto(
+    val id: String,
+    val name: String,
+    val type: String = "GOLD",
+    val purchaseDate: String = "",
+    val purchasePricePaise: String = "0",
+    val purchasePriceFormatted: String = "₹0.00",
+    val currentValuationPaise: String = "0",
+    val currentValuationFormatted: String = "₹0.00",
+    val gainLossFormatted: String = "₹0.00",
+    val returnPercentage: Double = 0.0,
+    val goldWeightGrams: Double? = null,
+    val goldPurityKarat: Int? = null,
+    val pricePerGramFormatted: String? = null,
+    val notes: String? = null
+)
+
+data class CreateAssetRequest(
+    val name: String,
+    val type: String,
+    val purchaseDate: String,
+    val purchasePricePaise: String,
+    val currentValuationPaise: String? = null,
+    val goldWeightGrams: Double? = null,
+    val goldPurityKarat: Int? = null,
+    val notes: String? = null
+)
+
+data class UpdateAssetValuationRequest(
+    val newValuationPaise: String,
+    val notes: String? = null
+)
+
+data class FixedDepositItemDto(
+    val id: String,
+    val bankName: String,
+    val fdNumber: String? = null,
+    val principalPaise: String = "0",
+    val principalFormatted: String = "₹0.00",
+    val interestRate: Double = 0.0,
+    val compoundingFrequency: String = "QUARTERLY",
+    val startDate: String = "",
+    val maturityDate: String = "",
+    val maturityAmountFormatted: String = "₹0.00",
+    val accruedInterestFormatted: String = "₹0.00",
+    val accruedValueFormatted: String = "₹0.00",
+    val progressPercentage: Int = 0,
+    val status: String = "ACTIVE",
+    val notes: String? = null
+)
+
+data class CreateFdRequest(
+    val bankName: String,
+    val fdNumber: String? = null,
+    val bankAccountId: String? = null,
+    val principalPaise: String,
+    val interestRate: Double,
+    val compoundingFrequency: String = "QUARTERLY",
+    val startDate: String,
+    val maturityDate: String,
+    val notes: String? = null
+)
+
+data class UpdateFdStatusRequest(
+    val status: String
+)
+
+data class InvestmentItemDto(
+    val id: String,
+    val name: String,
+    val symbol: String? = null,
+    val type: String = "MUTUAL_FUND",
+    val units: Double = 0.0,
+    val averageBuyPriceFormatted: String = "₹0.00",
+    val totalInvestedFormatted: String = "₹0.00",
+    val currentValuationPaise: String = "0",
+    val currentValuationFormatted: String = "₹0.00",
+    val gainLossFormatted: String = "₹0.00",
+    val returnPercentage: Double = 0.0,
+    val notes: String? = null
+)
+
+data class CreateInvestmentRequest(
+    val name: String,
+    val symbol: String? = null,
+    val type: String,
+    val units: Double,
+    val averageBuyPricePaise: String,
+    val currentValuationPaise: String? = null,
+    val notes: String? = null
+)
+
+data class RecordInvestmentTxRequest(
+    val type: String, // BUY | SELL | DIVIDEND
+    val units: Double,
+    val unitPricePaise: String,
+    val notes: String? = null
+)
+
+data class UpdateInvestmentValuationRequest(
+    val currentValuationPaise: String
+)
+
+data class LiabilityItemDto(
+    val id: String,
+    val lender: String,
+    val type: String = "PERSONAL_LOAN",
+    val originalPrincipalFormatted: String = "₹0.00",
+    val currentOutstandingPaise: String = "0",
+    val currentOutstandingFormatted: String = "₹0.00",
+    val paidOffFormatted: String = "₹0.00",
+    val payoffPercentage: Double = 0.0,
+    val interestRate: Double = 0.0,
+    val emiFormatted: String? = null,
+    val startDate: String = "",
+    val dueDayOfMonth: Int? = null,
+    val notes: String? = null
+)
+
+data class CreateLiabilityRequest(
+    val lender: String,
+    val type: String,
+    val originalPrincipalPaise: String,
+    val currentOutstandingPaise: String? = null,
+    val interestRate: Double,
+    val emiPaise: String? = null,
+    val startDate: String,
+    val dueDayOfMonth: Int? = null,
+    val notes: String? = null
+)
+
+data class RecordLiabilityPaymentRequest(
+    val principalPaise: String,
+    val interestPaise: String,
+    val notes: String? = null
+)
+
+data class CategoryBreakdownItemDto(
+    val categoryId: String? = null,
+    val categoryName: String = "Uncategorized",
+    val totalFormatted: String = "₹0.00",
+    val percentage: Double = 0.0,
+    val transactionCount: Int = 0
+)
+
+data class StatementPreviewRowDto(
+    val index: Int = 0,
+    val date: String = "",
+    val description: String = "",
+    val direction: String = "DEBIT",
+    val amountFormatted: String = "₹0.00",
+    val suggestedCategoryName: String = "Uncategorized",
+    val isDuplicate: Boolean = false
+)
+
+data class StatementImportPreviewDto(
+    val importId: String,
+    val fileName: String = "",
+    val detectedBank: String = "",
+    val accountNickname: String = "",
+    val totalRows: Int = 0,
+    val newRowsCount: Int = 0,
+    val duplicateRowsCount: Int = 0,
+    val totalDebitFormatted: String = "₹0.00",
+    val totalCreditFormatted: String = "₹0.00",
+    val previewRows: List<StatementPreviewRowDto> = emptyList()
+)
+
+// ---------------------------------------------------------------------------
 // RETROFIT SERVICE
 // ---------------------------------------------------------------------------
 interface WealthOsApiService {
@@ -360,6 +544,25 @@ interface WealthOsApiService {
         @Header("Authorization") authToken: String,
         @Body request: CreateAccountRequest
     ): Response<GenericApiResponse<BankAccountDto>>
+
+    @PATCH("api/v1/accounts/{id}")
+    suspend fun updateAccount(
+        @Header("Authorization") authToken: String,
+        @Path("id") accountId: String,
+        @Body request: UpdateAccountRequest
+    ): Response<GenericApiResponse<BankAccountDto>>
+
+    @POST("api/v1/accounts/{id}/deactivate")
+    suspend fun deactivateAccount(
+        @Header("Authorization") authToken: String,
+        @Path("id") accountId: String
+    ): Response<GenericApiResponse<Any>>
+
+    @POST("api/v1/accounts/{id}/close")
+    suspend fun closeAccount(
+        @Header("Authorization") authToken: String,
+        @Path("id") accountId: String
+    ): Response<GenericApiResponse<Any>>
 
     @DELETE("api/v1/accounts/{id}")
     suspend fun deleteAccount(
@@ -399,6 +602,12 @@ interface WealthOsApiService {
         @Body request: UpdateTransactionRequest
     ): Response<GenericApiResponse<Any>>
 
+    @POST("api/v1/transactions/{id}/reverse")
+    suspend fun reverseTransaction(
+        @Header("Authorization") authToken: String,
+        @Path("id") transactionId: String
+    ): Response<GenericApiResponse<Any>>
+
     @POST("api/v1/transfers")
     suspend fun createTransfer(
         @Header("Authorization") authToken: String,
@@ -419,6 +628,134 @@ interface WealthOsApiService {
     suspend fun getInsights(
         @Header("Authorization") authToken: String
     ): Response<GenericApiResponse<FinancialHealthReportDto>>
+
+    @GET("api/v1/analytics/category-breakdown")
+    suspend fun getCategoryBreakdown(
+        @Header("Authorization") authToken: String,
+        @Query("timeframe") timeframe: String = "1M"
+    ): Response<GenericApiResponse<List<CategoryBreakdownItemDto>>>
+
+    // Assets & Gold
+    @GET("api/v1/wealth/assets")
+    suspend fun listAssets(
+        @Header("Authorization") authToken: String
+    ): Response<GenericApiResponse<List<AssetItemDto>>>
+
+    @POST("api/v1/wealth/assets")
+    suspend fun createAsset(
+        @Header("Authorization") authToken: String,
+        @Body request: CreateAssetRequest
+    ): Response<GenericApiResponse<AssetItemDto>>
+
+    @POST("api/v1/wealth/assets/{id}/valuations")
+    suspend fun updateAssetValuation(
+        @Header("Authorization") authToken: String,
+        @Path("id") assetId: String,
+        @Body request: UpdateAssetValuationRequest
+    ): Response<GenericApiResponse<AssetItemDto>>
+
+    @DELETE("api/v1/wealth/assets/{id}")
+    suspend fun deleteAsset(
+        @Header("Authorization") authToken: String,
+        @Path("id") assetId: String
+    ): Response<GenericApiResponse<Any>>
+
+    // Fixed Deposits
+    @GET("api/v1/wealth/fixed-deposits")
+    suspend fun listFixedDeposits(
+        @Header("Authorization") authToken: String
+    ): Response<GenericApiResponse<List<FixedDepositItemDto>>>
+
+    @POST("api/v1/wealth/fixed-deposits")
+    suspend fun createFixedDeposit(
+        @Header("Authorization") authToken: String,
+        @Body request: CreateFdRequest
+    ): Response<GenericApiResponse<FixedDepositItemDto>>
+
+    @POST("api/v1/wealth/fixed-deposits/{id}/status")
+    suspend fun updateFdStatus(
+        @Header("Authorization") authToken: String,
+        @Path("id") fdId: String,
+        @Body request: UpdateFdStatusRequest
+    ): Response<GenericApiResponse<FixedDepositItemDto>>
+
+    @DELETE("api/v1/wealth/fixed-deposits/{id}")
+    suspend fun deleteFixedDeposit(
+        @Header("Authorization") authToken: String,
+        @Path("id") fdId: String
+    ): Response<GenericApiResponse<Any>>
+
+    // Equities & Mutual Funds
+    @GET("api/v1/wealth/investments")
+    suspend fun listInvestments(
+        @Header("Authorization") authToken: String
+    ): Response<GenericApiResponse<List<InvestmentItemDto>>>
+
+    @POST("api/v1/wealth/investments")
+    suspend fun createInvestment(
+        @Header("Authorization") authToken: String,
+        @Body request: CreateInvestmentRequest
+    ): Response<GenericApiResponse<InvestmentItemDto>>
+
+    @POST("api/v1/wealth/investments/{id}/transactions")
+    suspend fun recordInvestmentTransaction(
+        @Header("Authorization") authToken: String,
+        @Path("id") investmentId: String,
+        @Body request: RecordInvestmentTxRequest
+    ): Response<GenericApiResponse<InvestmentItemDto>>
+
+    @PATCH("api/v1/wealth/investments/{id}/valuation")
+    suspend fun updateInvestmentValuation(
+        @Header("Authorization") authToken: String,
+        @Path("id") investmentId: String,
+        @Body request: UpdateInvestmentValuationRequest
+    ): Response<GenericApiResponse<InvestmentItemDto>>
+
+    @DELETE("api/v1/wealth/investments/{id}")
+    suspend fun deleteInvestment(
+        @Header("Authorization") authToken: String,
+        @Path("id") investmentId: String
+    ): Response<GenericApiResponse<Any>>
+
+    // Liabilities & Loans
+    @GET("api/v1/wealth/liabilities")
+    suspend fun listLiabilities(
+        @Header("Authorization") authToken: String
+    ): Response<GenericApiResponse<List<LiabilityItemDto>>>
+
+    @POST("api/v1/wealth/liabilities")
+    suspend fun createLiability(
+        @Header("Authorization") authToken: String,
+        @Body request: CreateLiabilityRequest
+    ): Response<GenericApiResponse<LiabilityItemDto>>
+
+    @POST("api/v1/wealth/liabilities/{id}/payments")
+    suspend fun recordLiabilityPayment(
+        @Header("Authorization") authToken: String,
+        @Path("id") liabilityId: String,
+        @Body request: RecordLiabilityPaymentRequest
+    ): Response<GenericApiResponse<LiabilityItemDto>>
+
+    @DELETE("api/v1/wealth/liabilities/{id}")
+    suspend fun deleteLiability(
+        @Header("Authorization") authToken: String,
+        @Path("id") liabilityId: String
+    ): Response<GenericApiResponse<Any>>
+
+    // Statement Import
+    @Multipart
+    @POST("api/v1/import/statements")
+    suspend fun uploadStatementForPreview(
+        @Header("Authorization") authToken: String,
+        @Part("accountId") accountId: RequestBody,
+        @Part statement: MultipartBody.Part
+    ): Response<GenericApiResponse<StatementImportPreviewDto>>
+
+    @POST("api/v1/import/{id}/confirm")
+    suspend fun confirmStatementImport(
+        @Header("Authorization") authToken: String,
+        @Path("id") importId: String
+    ): Response<GenericApiResponse<Any>>
 }
 
 object ApiClient {

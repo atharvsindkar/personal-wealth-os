@@ -73,6 +73,7 @@ const BANK_ALIASES: Record<string, string[]> = {
   indusind: ['indusind', 'indusind bank'],
   idfc: ['idfc', 'idfc first', 'idfc bank'],
   federal: ['federal', 'federal bank'],
+  ippb: ['ippb', 'india post', 'india post payments bank', 'post bank', 'postbank', 'ippbmb'],
 };
 
 function matchesBankName(accountBankName: string, accountNickname: string, incomingBankName: string): boolean {

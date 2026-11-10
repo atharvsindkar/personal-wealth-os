@@ -1,5 +1,8 @@
 package com.personalwealthos.app.ui.screens
 
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -25,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import com.personalwealthos.app.data.remote.*
 import com.personalwealthos.app.ui.theme.*
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -92,6 +99,13 @@ fun NativeTransactionsScreen(
     var editCategoryId by remember { mutableStateOf<String?>(null) }
     var isUpdatingTx by remember { mutableStateOf(false) }
 
+    // Statement Import State
+    val context = LocalContext.current
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importTargetAccountId by remember { mutableStateOf("") }
+    var importPreview by remember { mutableStateOf<StatementImportPreviewDto?>(null) }
+    var isImporting by remember { mutableStateOf(false) }
+
     fun loadLedger() {
         val token = authToken?.trim().orEmpty()
         if (token.isEmpty()) {
@@ -113,6 +127,9 @@ fun NativeTransactionsScreen(
                         if (formAccountId.isEmpty() && accounts.isNotEmpty()) {
                             formAccountId = accounts.first().id
                             if (accounts.size > 1) formDestAccountId = accounts[1].id
+                        }
+                        if (importTargetAccountId.isEmpty() && accounts.isNotEmpty()) {
+                            importTargetAccountId = accounts.first().id
                         }
                     }
                 }
@@ -187,6 +204,28 @@ fun NativeTransactionsScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!authToken.isNullOrBlank()) {
+                        Surface(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    importPreview = null
+                                    showImportDialog = true
+                                },
+                            shape = CircleShape,
+                            color = surfaceBg,
+                            border = BorderStroke(1.dp, borderColor)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.UploadFile,
+                                    contentDescription = "Import Bank Statement",
+                                    tint = CobaltAccent,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -586,6 +625,37 @@ fun NativeTransactionsScreen(
                             }
                         }
                     }
+                    if (!tx.isReversal) {
+                        HorizontalDivider(thickness = 1.dp, color = borderColor)
+                        BentoSecondaryButton(
+                            text = "Reverse / Undo Entry",
+                            icon = Icons.Default.Undo,
+                            contentColor = NegativeRed,
+                            borderColor = NegativeRed.copy(alpha = 0.4f),
+                            enabled = !isUpdatingTx,
+                            onClick = {
+                                val token = authToken?.trim().orEmpty()
+                                scope.launch {
+                                    isUpdatingTx = true
+                                    try {
+                                        val res = ApiClient.create(serverUrl).reverseTransaction("Bearer $token", tx.id)
+                                        if (res.isSuccessful) {
+                                            actionFeedback = "Transaction reversed cleanly."
+                                            txToEdit = null
+                                            loadLedger()
+                                        } else {
+                                            errorMessage = res.body()?.message ?: "Could not reverse transaction"
+                                        }
+                                    } catch (e: Exception) {
+                                        errorMessage = e.localizedMessage ?: "Network error"
+                                    } finally {
+                                        isUpdatingTx = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -791,6 +861,140 @@ fun NativeTransactionsScreen(
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }, enabled = !isSavingEntry) {
                     Text("Cancel", color = textSecondary)
+                }
+            }
+        )
+    }
+
+    // BANK STATEMENT FILE PICKER & IMPORT DIALOG
+    val statementPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val token = authToken?.trim().orEmpty()
+        if (token.isEmpty() || importTargetAccountId.isEmpty()) return@rememberLauncherForActivityResult
+
+        scope.launch {
+            isImporting = true
+            try {
+                var fileName = "statement.csv"
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (cursor.moveToFirst() && nameIdx >= 0) {
+                        fileName = cursor.getString(nameIdx) ?: fileName
+                    }
+                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                if (bytes == null || bytes.isEmpty()) {
+                    errorMessage = "Could not read selected file."
+                    isImporting = false
+                    return@launch
+                }
+                val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val accountBody = importTargetAccountId.toRequestBody("text/plain".toMediaTypeOrNull())
+                val fileBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+                val filePart = MultipartBody.Part.createFormData("statement", fileName, fileBody)
+
+                val res = ApiClient.create(serverUrl).uploadStatementForPreview(
+                    "Bearer $token",
+                    accountBody,
+                    filePart
+                )
+                if (res.isSuccessful && res.body()?.data != null) {
+                    importPreview = res.body()!!.data
+                } else {
+                    errorMessage = res.body()?.message ?: "Statement parse failed (${res.code()})"
+                }
+            } catch (e: Exception) {
+                errorMessage = e.localizedMessage ?: "Import error"
+            } finally {
+                isImporting = false
+            }
+        }
+    }
+
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isImporting) showImportDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = surfaceBg,
+            title = { Text("Import Bank Statement", style = MaterialTheme.typography.titleLarge, color = textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (accounts.isEmpty()) {
+                        Text("Create a bank account on the Home tab first.", color = NegativeRed)
+                    } else if (importPreview == null) {
+                        Text("Select target bank account", style = MaterialTheme.typography.labelMedium, color = textSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(accounts, key = { it.id }) { acct ->
+                                BentoPill(
+                                    label = acct.accountNickname,
+                                    selected = importTargetAccountId == acct.id,
+                                    onClick = { importTargetAccountId = acct.id }
+                                )
+                            }
+                        }
+                        Text(
+                            "Supports CSV, Excel (.xlsx/.xls), and text-based PDF bank statements.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textSecondary
+                        )
+                        BentoPrimaryButton(
+                            text = if (isImporting) "Parsing file..." else "Choose Statement File",
+                            icon = Icons.Default.UploadFile,
+                            enabled = !isImporting && importTargetAccountId.isNotEmpty(),
+                            onClick = {
+                                statementPickerLauncher.launch(
+                                    arrayOf("text/csv", "text/comma-separated-values", "application/pdf", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "*/*")
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        val preview = importPreview!!
+                        Surface(shape = RoundedCornerShape(14.dp), color = bentoSubtleColor(), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(preview.fileName, style = MaterialTheme.typography.titleMedium, color = textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Total Rows: ${preview.totalRows} · New: ${preview.newRowsCount} · Duplicates Skipped: ${preview.duplicateRowsCount}", style = MaterialTheme.typography.bodySmall, color = textSecondary)
+                                Text("Credits: ${preview.totalCreditFormatted} · Debits: ${preview.totalDebitFormatted}", style = MaterialTheme.typography.labelMedium, color = CobaltAccent)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (importPreview != null) {
+                    BentoPrimaryButton(
+                        text = if (isImporting) "Importing..." else "Confirm (${importPreview!!.newRowsCount} rows)",
+                        enabled = !isImporting && importPreview!!.newRowsCount > 0,
+                        onClick = {
+                            val token = authToken?.trim().orEmpty()
+                            val id = importPreview!!.importId
+                            scope.launch {
+                                isImporting = true
+                                try {
+                                    val res = ApiClient.create(serverUrl).confirmStatementImport("Bearer $token", id)
+                                    if (res.isSuccessful) {
+                                        actionFeedback = res.body()?.message ?: "Statement imported cleanly."
+                                        importPreview = null
+                                        showImportDialog = false
+                                        loadLedger()
+                                    } else {
+                                        errorMessage = res.body()?.message ?: "Confirm failed"
+                                    }
+                                } catch (e: Exception) {
+                                    errorMessage = e.localizedMessage ?: "Network error"
+                                } finally {
+                                    isImporting = false
+                                }
+                            }
+                        }
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }, enabled = !isImporting) {
+                    Text("Close", color = textSecondary)
                 }
             }
         )

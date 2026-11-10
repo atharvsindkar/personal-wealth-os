@@ -77,7 +77,12 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            WealthOsTheme {
+            var themeMode by remember {
+                mutableStateOf(prefs.getString("theme_mode", "system") ?: "system")
+            }
+
+            WealthOsTheme(themeMode = themeMode) {
+                val isCurrentlyDark = LocalBentoDarkTheme.current
                 var currentTab by remember { mutableStateOf("overview") }
                 var collectorSubTab by remember { mutableStateOf("monitor") } // monitor, queue, perms
 
@@ -221,6 +226,11 @@ class MainActivity : ComponentActivity() {
                                 serverUrl = serverUrl,
                                 authToken = authToken,
                                 refreshSignal = apiRefreshSignal,
+                                onToggleTheme = {
+                                    val nextMode = if (isCurrentlyDark) "light" else "dark"
+                                    prefs.edit().putString("theme_mode", nextMode).apply()
+                                    themeMode = nextMode
+                                },
                                 onNavigateSettings = { currentTab = "settings" },
                                 onNavigateLedger = { currentTab = "ledger" }
                             )
@@ -301,10 +311,15 @@ class MainActivity : ComponentActivity() {
                                 currentServerUrl = serverUrl,
                                 deviceFingerprint = fingerprint,
                                 syncStartText = syncStartText,
+                                themeMode = themeMode,
                                 isAuthenticated = !authToken.isNullOrBlank(),
                                 loggedInEmail = loggedInEmail,
                                 authStatusMessage = authErrorMessage,
                                 isLoggingIn = isLoggingIn,
+                                onThemeModeChange = { nextMode ->
+                                    prefs.edit().putString("theme_mode", nextMode).apply()
+                                    themeMode = nextMode
+                                },
                                 onLoginSubmit = { emailInput, passwordInput ->
                                     isLoggingIn = true
                                     authErrorMessage = null
