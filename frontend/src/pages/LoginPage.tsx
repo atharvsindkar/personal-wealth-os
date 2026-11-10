@@ -33,21 +33,21 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen neo-mesh-bg flex items-center justify-center p-4">
+    <div className="min-h-screen bento-bg flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         {/* Brand / Logo */}
         <div className="text-center mb-8">
-          <BrandLogo className="w-16 h-16 mx-auto mb-3" />
+          <BrandLogo className="w-14 h-14 mx-auto mb-3 shadow-card rounded-2xl" />
           <h1 className="font-display text-2xl font-bold tracking-tight text-primaryText-light dark:text-primaryText-dark">
             Personal Wealth OS
           </h1>
-          <p className="inline-block mt-2 px-3 py-0.5 rounded-lg bg-white/80 dark:bg-slate-800/80 border-2 border-gray-900 dark:border-slate-200/70 text-[10px] font-mono font-bold uppercase tracking-wider shadow-[2px_2px_0px_0px_#111827]">
+          <p className="inline-block mt-2 px-3 py-0.5 rounded-full bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark text-[11px] font-medium text-secondaryText-light dark:text-secondaryText-dark shadow-subtle">
             Private Single-User Vault
           </p>
         </div>
 
-        {/* Neo-Glass Brutalist Card */}
-        <div className="neo-card p-7">
+        {/* Bento Precision Card */}
+        <div className="bento-card p-7 shadow-card">
           <h2 className="font-display text-base font-bold text-primaryText-light dark:text-primaryText-dark mb-1">
             Sign In
           </h2>
@@ -56,14 +56,14 @@ export const LoginPage: React.FC = () => {
           </p>
 
           {errorMsg && (
-            <div className="mb-4 p-3 bg-red-100 dark:bg-red-950/60 border-2 border-gray-900 dark:border-red-400 text-negative text-xs font-semibold rounded-xl shadow-[2px_2px_0px_0px_#111827]">
+            <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-negative text-xs font-medium rounded-xl">
               {errorMsg}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-primaryText-light dark:text-primaryText-dark mb-1">
+              <label className="block text-xs font-semibold text-primaryText-light dark:text-primaryText-dark mb-1">
                 Email Address
               </label>
               <div className="relative">
@@ -74,13 +74,13 @@ export const LoginPage: React.FC = () => {
                   placeholder="admin@personalwealth.os"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-white/80 dark:bg-slate-800/80 border-2 border-gray-900 dark:border-slate-200/70 rounded-xl text-primaryText-light dark:text-primaryText-dark focus:outline-none focus:ring-2 focus:ring-[#A3E635]"
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-xl text-primaryText-light dark:text-primaryText-dark focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-primaryText-light dark:text-primaryText-dark mb-1">
+              <label className="block text-xs font-semibold text-primaryText-light dark:text-primaryText-dark mb-1">
                 Password
               </label>
               <div className="relative">
@@ -91,7 +91,7 @@ export const LoginPage: React.FC = () => {
                   placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-white/80 dark:bg-slate-800/80 border-2 border-gray-900 dark:border-slate-200/70 rounded-xl text-primaryText-light dark:text-primaryText-dark focus:outline-none focus:ring-2 focus:ring-[#A3E635] font-mono"
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-xl text-primaryText-light dark:text-primaryText-dark focus:outline-none focus:ring-2 focus:ring-blue-500/30 font-mono"
                 />
               </div>
             </div>
@@ -99,7 +99,7 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="neo-btn-primary w-full mt-2 py-2.5 disabled:opacity-50"
+              className="bento-btn-primary w-full mt-2 py-2.5 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

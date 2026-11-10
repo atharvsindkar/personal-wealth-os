@@ -1,25 +1,33 @@
 package com.personalwealthos.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personalwealthos.app.data.remote.*
 import com.personalwealthos.app.ui.theme.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 @Composable
 fun NativeDashboardScreen(
@@ -31,57 +39,61 @@ fun NativeDashboardScreen(
 ) {
     val scope = rememberCoroutineScope()
     var overview by remember { mutableStateOf<DashboardOverviewDto?>(null) }
-    var accounts by remember { mutableStateOf<List<BankAccountDto>>(emptyList()) }
-    var categories by remember { mutableStateOf<List<CategoryDto>>(emptyList()) }
+    var healthReport by remember { mutableStateOf<FinancialHealthReportDto?>(null) }
     var isLoading by remember { mutableStateOf(false) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var actionFeedback by remember { mutableStateOf<String?>(null) }
 
-    // Add Account modal
-    var showAddAccount by remember { mutableStateOf(false) }
-    var bankNameInput by remember { mutableStateOf("") }
-    var nicknameInput by remember { mutableStateOf("") }
-    var last4Input by remember { mutableStateOf("") }
-    var accountTypeInput by remember { mutableStateOf("SAVINGS") }
-    var openingBalInput by remember { mutableStateOf("0") }
-    var actionSubmitting by remember { mutableStateOf(false) }
+    // Add Bank Dialog
+    var showAddBankDialog by remember { mutableStateOf(false) }
+    var bankName by remember { mutableStateOf("") }
+    var accountNickname by remember { mutableStateOf("") }
+    var lastFour by remember { mutableStateOf("") }
+    var accountType by remember { mutableStateOf("SAVINGS") }
+    var openingBalance by remember { mutableStateOf("0") }
+    var isSubmittingBank by remember { mutableStateOf(false) }
 
-    // Delete Account confirm modal
-    var deleteTarget by remember { mutableStateOf<BankAccountDto?>(null) }
+    // Delete Account Dialog
+    var accountToDelete by remember { mutableStateOf<BankAccountDto?>(null) }
+    var isDeletingAccount by remember { mutableStateOf(false) }
 
-    // Rename Recent Transaction modal
-    var renameTarget by remember { mutableStateOf<RecentTransactionDto?>(null) }
+    // Rename Recent Transaction Dialog
+    var txToRename by remember { mutableStateOf<RecentTransactionDto?>(null) }
     var renameDesc by remember { mutableStateOf("") }
     var renameMerchant by remember { mutableStateOf("") }
-    var renameCatId by remember { mutableStateOf("") }
+    var isRenamingTx by remember { mutableStateOf(false) }
 
     fun loadDashboard() {
-        if (authToken.isNullOrBlank()) return
+        val token = authToken?.trim().orEmpty()
+        if (token.isEmpty()) {
+            overview = null
+            healthReport = null
+            errorMessage = null
+            return
+        }
         scope.launch {
             isLoading = true
-            errorMsg = null
+            errorMessage = null
             try {
                 val api = ApiClient.create(serverUrl)
-                val bearer = "Bearer $authToken"
-                val (ovRes, accRes, catRes) = withContext(Dispatchers.IO) {
-                    Triple(
-                        api.getDashboardOverview(bearer),
-                        api.listAccounts(bearer),
-                        api.listCategories(bearer)
-                    )
-                }
-                if (ovRes.isSuccessful && ovRes.body()?.success == true) {
-                    overview = ovRes.body()?.data
+                val bearer = "Bearer $token"
+                val res = api.getDashboardOverview(bearer)
+                if (res.isSuccessful && res.body()?.data != null) {
+                    overview = res.body()!!.data
                 } else {
-                    errorMsg = "Server returned ${ovRes.code()} (Render may be waking up)"
+                    errorMessage = res.body()?.message ?: "Server error (${res.code()})"
                 }
-                if (accRes.isSuccessful && accRes.body()?.success == true) {
-                    accounts = accRes.body()?.data ?: emptyList()
-                }
-                if (catRes.isSuccessful && catRes.body()?.success == true) {
-                    categories = catRes.body()?.data ?: emptyList()
+
+                try {
+                    val insRes = api.getInsights(bearer)
+                    if (insRes.isSuccessful && insRes.body()?.data != null) {
+                        healthReport = insRes.body()!!.data
+                    }
+                } catch (_: Exception) {
+                    // Optional secondary telemetry
                 }
             } catch (e: Exception) {
-                errorMsg = "Connecting to server... (${e.localizedMessage ?: "Retry"})"
+                errorMessage = e.localizedMessage ?: "Network unavailable"
             } finally {
                 isLoading = false
             }
@@ -89,50 +101,22 @@ fun NativeDashboardScreen(
     }
 
     LaunchedEffect(authToken, serverUrl, refreshSignal) {
-        if (!authToken.isNullOrBlank()) {
-            loadDashboard()
-        }
+        loadDashboard()
     }
 
-    if (authToken.isNullOrBlank()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            NeoGlassCard(containerColor = neoGlassColor()) {
-                NeoBadge(text = "PERSONAL WEALTH OS", bgColor = AcidLime)
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Welcome to Your Native Vault",
-                    style = MaterialTheme.typography.headlineLarge
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Sign in once to unlock your live Net Worth, Bank Accounts, Monthly Ledger, Wealth Portfolio, and real-time SMS/UPI syncing.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                NeoBrutalButton(
-                    text = "Sign In & Connect Account",
-                    icon = Icons.Default.LockOpen,
-                    onClick = onNavigateSettings
-                )
-            }
-        }
-        return
-    }
+    val textPrimary = bentoPrimaryTextColor()
+    val textSecondary = bentoSecondaryTextColor()
+    val subtleBg = bentoSubtleColor()
+    val borderColor = bentoBorderColor()
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp),
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header Row
+        // Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -141,323 +125,609 @@ fun NativeDashboardScreen(
             ) {
                 Column {
                     Text(
-                        text = "OVERVIEW",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        text = "Personal Wealth OS",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = textPrimary
                     )
                     Text(
-                        text = "Wealth Dashboard",
-                        style = MaterialTheme.typography.headlineLarge
-                    )
-                }
-
-                IconButton(onClick = { loadDashboard() }) {
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
-                    } else {
-                        Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
-                }
-            }
-        }
-
-        if (errorMsg != null) {
-            item {
-                NeoGlassCard(containerColor = RedGlass) {
-                    Text(text = errorMsg ?: "", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NegativeRed)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    NeoBrutalButton(
-                        text = "Retry Connection",
-                        icon = Icons.Default.Refresh,
-                        containerColor = AmberGold,
-                        onClick = { loadDashboard() }
-                    )
-                }
-            }
-        }
-
-        // Hero Net Worth Card
-        item {
-            NeoGlassCard(containerColor = neoGlassColor()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "TOTAL NET WORTH",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                    NeoBadge(text = "LIVE LEDGER", bgColor = AcidLime)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = overview?.netWorth?.formatted ?: "₹0.00",
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-1).sp
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(
-                            text = "ASSETS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                        Text(
-                            text = overview?.totalAssets?.formatted ?: "₹0.00",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = PositiveGreen
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "LIABILITIES",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                        Text(
-                            text = overview?.totalLiabilities?.formatted ?: "₹0.00",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = NegativeRed
-                        )
-                    }
-                }
-            }
-        }
-
-        // Monthly Cashflow Grid
-        item {
-            val cf = overview?.cashFlow
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                NeoGlassCard(
-                    modifier = Modifier.weight(1f),
-                    containerColor = MintGlass
-                ) {
-                    Text(text = "INCOME", style = MaterialTheme.typography.labelSmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = cf?.incomeFormatted ?: "₹0.00",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
-                        color = PositiveGreen
-                    )
-                }
-                NeoGlassCard(
-                    modifier = Modifier.weight(1f),
-                    containerColor = RedGlass
-                ) {
-                    Text(text = "EXPENSE", style = MaterialTheme.typography.labelSmall)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = cf?.expenseFormatted ?: "₹0.00",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
-                        color = NegativeRed
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            NeoGlassCard(containerColor = LimeGlass) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "THIS MONTH SAVINGS (${cf?.monthName ?: "Current"})",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            text = cf?.savingsFormatted ?: "₹0.00",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                    }
-                    NeoBadge(
-                        text = "${String.format(java.util.Locale.US, "%.1f", cf?.savingsRatePercentage ?: 0.0)}% SAVED",
-                        bgColor = AccentSky
-                    )
-                }
-            }
-        }
-
-        // Bank Accounts Header + Add Account CTA
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(text = "BANK ACCOUNTS", style = MaterialTheme.typography.labelSmall)
-                    Text(text = "Connected Vaults (${accounts.size})", style = MaterialTheme.typography.titleMedium)
-                }
-                Box(modifier = Modifier.width(135.dp)) {
-                    NeoBrutalButton(
-                        text = "Add Bank",
-                        icon = Icons.Default.Add,
-                        onClick = {
-                            bankNameInput = ""
-                            nicknameInput = ""
-                            last4Input = ""
-                            accountTypeInput = "SAVINGS"
-                            openingBalInput = "0"
-                            showAddAccount = true
-                        }
-                    )
-                }
-            }
-        }
-
-        if (accounts.isEmpty()) {
-            item {
-                NeoGlassCard {
-                    Text(
-                        text = "No bank accounts configured yet. Tap 'Add Bank' above with your real opening balance & last 4 digits so incoming SMS routes accurately.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        } else {
-            items(accounts, key = { it.id }) { acc ->
-                NeoGlassCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = acc.accountNickname,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 15.sp
-                                )
-                                NeoBadge(text = acc.accountType, bgColor = AmberGold)
-                            }
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = acc.bankName + (if (!acc.lastFourDigits.isNullOrBlank()) " •• ${acc.lastFourDigits}" else " (Add last 4 digits for SMS)"),
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                            )
-                        }
-
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = acc.currentBalanceFormatted,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 17.sp
-                            )
-                            IconButton(
-                                onClick = { deleteTarget = acc },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete account",
-                                    tint = NegativeRed,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Recent Transactions Header
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(text = "RECENT ACTIVITY", style = MaterialTheme.typography.labelSmall)
-                    Text(text = "Tap Pencil to Name Where You Spent", style = MaterialTheme.typography.titleMedium)
-                }
-                TextButton(onClick = onNavigateLedger) {
-                    Text("See All", fontWeight = FontWeight.ExtraBold)
-                }
-            }
-        }
-
-        val recents = overview?.recentTransactions ?: emptyList()
-        if (recents.isEmpty()) {
-            item {
-                NeoGlassCard {
-                    Text(
-                        text = "No transactions recorded yet since your Fresh Start.",
+                        text = "Real-time cloud balance & cash flow",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        color = textSecondary
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .clickable { loadDashboard() },
+                    shape = CircleShape,
+                    color = bentoSurfaceColor(),
+                    border = BorderStroke(1.dp, borderColor)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = CobaltAccent
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Refresh",
+                                tint = textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!actionFeedback.isNullOrBlank()) {
+            item {
+                BentoCard(
+                    containerColor = bentoMintTint(),
+                    borderColor = PositiveGreen.copy(alpha = 0.3f),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = actionFeedback!!,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PositiveGreen,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { actionFeedback = null },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Dismiss",
+                                tint = PositiveGreen,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Unauthenticated State
+        if (authToken.isNullOrBlank()) {
+            item {
+                BentoCard(contentPadding = PaddingValues(22.dp)) {
+                    BentoIconBadge(
+                        icon = Icons.Default.LockOpen,
+                        tintColor = CobaltAccent,
+                        containerColor = bentoBlueTint(),
+                        size = 48.dp,
+                        iconSize = 24.dp
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Connect your vault",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Sign in inside Settings to view live balances across Kotak, SBI, Indian Bank, auto-synced UPI telemetry, and wealth analytics.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    BentoPrimaryButton(
+                        text = "Open Settings & Sign In",
+                        icon = Icons.Default.Settings,
+                        onClick = onNavigateSettings,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
-        } else {
-            items(recents, key = { it.id }) { tx ->
-                val isDebit = tx.direction == "DEBIT"
-                NeoGlassCard {
+            return@LazyColumn
+        }
+
+        if (errorMessage != null) {
+            item {
+                BentoCard(
+                    containerColor = bentoRedTint(),
+                    borderColor = NegativeRed.copy(alpha = 0.35f),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = NegativeRed)
+                        Text(
+                            text = errorMessage!!,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NegativeRed,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        val data = overview
+        if (data == null && isLoading) {
+            item {
+                BentoCard(contentPadding = PaddingValues(28.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator(color = CobaltAccent, strokeWidth = 2.5.dp)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Syncing live cloud balances...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = textSecondary
+                        )
+                    }
+                }
+            }
+            return@LazyColumn
+        }
+
+        if (data != null) {
+            // 1. HERO NET WORTH BENTO CARD
+            item {
+                BentoCard(contentPadding = PaddingValues(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tx.description,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                maxLines = 2
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                NeoBadge(text = tx.accountNickname, bgColor = SkyGlass)
-                                NeoBadge(text = tx.categoryName, bgColor = GoldGlass)
+                        Text(
+                            text = "Total Net Worth",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = textSecondary
+                        )
+                        BentoTag(
+                            text = "${data.accounts.size} Banks Linked",
+                            containerColor = bentoBlueTint(),
+                            contentColor = CobaltAccent
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = data.netWorth.formatted,
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
+                        color = textPrimary
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            color = subtleBg
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Total Assets",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = data.totalAssets.formatted,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PositiveGreen,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
 
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            color = subtleBg
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Liabilities",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = data.totalLiabilities.formatted,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (data.totalLiabilities.paise == "0") textPrimary else NegativeRed,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    data.totalAssets.breakdown?.let { breakdown ->
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(thickness = 1.dp, color = borderColor)
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Liquid Banks: ${breakdown.bankBalance}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = textSecondary
+                            )
+                            Text(
+                                text = "Invested: ${breakdown.investments}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. 2-COLUMN BENTO ROW: MONTHLY CASH FLOW + FINANCIAL HEALTH GAUGE
+            item {
+                val computedScore = healthReport?.healthScore
+                    ?: (55 + (data.cashFlow.savingsRatePercentage * 0.45)).roundToInt().coerceIn(25, 96)
+                val band = healthReport?.scoreBand ?: if (computedScore >= 75) "STRONG" else "STEADY"
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Cash Flow Tile
+                    BentoCard(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Text(
+                            text = data.cashFlow.monthName.ifBlank { "This Month" },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = "Income",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textSecondary
+                        )
+                        Text(
+                            text = data.cashFlow.incomeFormatted,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = PositiveGreen,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "Expense",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textSecondary
+                        )
+                        Text(
+                            text = data.cashFlow.expenseFormatted,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = NegativeRed,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        BentoTag(
+                            text = "${"%.0f".format(data.cashFlow.savingsRatePercentage)}% Saved",
+                            containerColor = if (data.cashFlow.savingsRatePercentage >= 20) bentoMintTint() else bentoAmberTint(),
+                            contentColor = if (data.cashFlow.savingsRatePercentage >= 20) PositiveGreen else AmberAccent
+                        )
+                    }
+
+                    // Health Score Gauge Tile
+                    BentoCard(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Health Score",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = textSecondary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BentoHealthArcGauge(
+                                score = computedScore,
+                                size = 90.dp,
+                                strokeWidth = 9.dp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BentoTag(
+                                text = band,
+                                containerColor = if (computedScore >= 75) bentoMintTint() else bentoBlueTint(),
+                                contentColor = if (computedScore >= 75) PositiveGreen else CobaltAccent
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. BANK ACCOUNTS HORIZONTAL BENTO STRIP
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Bank Accounts",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = textPrimary
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { showAddBankDialog = true },
+                        shape = RoundedCornerShape(50),
+                        color = bentoSurfaceColor(),
+                        border = BorderStroke(1.dp, borderColor)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = (if (isDebit) "-" else "+") + tx.amountFormatted,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 14.sp,
-                                color = if (isDebit) NegativeRed else PositiveGreen
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = CobaltAccent,
+                                modifier = Modifier.size(16.dp)
                             )
-                            IconButton(
-                                onClick = {
-                                    renameTarget = tx
-                                    renameDesc = tx.description
-                                    renameMerchant = tx.merchant ?: ""
-                                    renameCatId = ""
-                                },
-                                modifier = Modifier.size(28.dp)
+                            Text(
+                                text = "Add Bank",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CobaltAccent,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (data.accounts.isEmpty()) {
+                item {
+                    BentoCard(
+                        onClick = { showAddBankDialog = true },
+                        contentPadding = PaddingValues(20.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            BentoIconBadge(
+                                icon = Icons.Default.AccountBalance,
+                                tintColor = CobaltAccent,
+                                containerColor = bentoBlueTint()
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "No accounts added yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = textPrimary
+                                )
+                                Text(
+                                    text = "Tap to add Kotak, SBI, Indian Bank or cash with your fresh opening balance.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = textSecondary
+                                )
+                            }
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = textSecondary)
+                        }
+                    }
+                }
+            } else {
+                item {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(end = 4.dp)
+                    ) {
+                        items(data.accounts, key = { it.id }) { acct ->
+                            BentoCard(
+                                modifier = Modifier.width(214.dp),
+                                contentPadding = PaddingValues(16.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Rename",
-                                    modifier = Modifier.size(15.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    BentoIconBadge(
+                                        icon = Icons.Default.AccountBalance,
+                                        tintColor = CobaltAccent,
+                                        containerColor = bentoBlueTint(),
+                                        size = 36.dp,
+                                        iconSize = 18.dp
+                                    )
+                                    IconButton(
+                                        onClick = { accountToDelete = acct },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = "Delete Account",
+                                            tint = textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Text(
+                                    text = acct.accountNickname,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${acct.bankName}${acct.lastFourDigits?.let { " ••$it" } ?: ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Text(
+                                    text = acct.currentBalanceFormatted,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. RECENT ACTIVITY BENTO LIST
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Recent Activity",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = textPrimary
+                    )
+                    Text(
+                        text = "See all →",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = CobaltAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onNavigateLedger)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            if (data.recentTransactions.isEmpty()) {
+                item {
+                    BentoCard(contentPadding = PaddingValues(20.dp)) {
+                        Text(
+                            text = "No transactions recorded yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Once UPI or Bank SMS arrives after your fresh-start anchor, it will auto-sync right here.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textSecondary
+                        )
+                    }
+                }
+            } else {
+                item {
+                    BentoCard(contentPadding = PaddingValues(0.dp)) {
+                        data.recentTransactions.forEachIndexed { index, tx ->
+                            val isCredit = tx.direction.equals("CREDIT", ignoreCase = true)
+                            val displayTitle = tx.merchant?.takeIf { it.isNotBlank() } ?: tx.description
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        txToRename = tx
+                                        renameDesc = tx.description
+                                        renameMerchant = tx.merchant ?: ""
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                BentoIconBadge(
+                                    icon = if (isCredit) Icons.Default.SouthWest else Icons.Default.NorthEast,
+                                    tintColor = if (isCredit) PositiveGreen else NegativeRed,
+                                    containerColor = if (isCredit) bentoMintTint() else bentoRedTint(),
+                                    size = 40.dp,
+                                    iconSize = 18.dp
+                                )
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = displayTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "${tx.bankName} · ${tx.categoryName}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = "${if (isCredit) "+" else "-"}${tx.amountFormatted}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isCredit) PositiveGreen else textPrimary
+                                    )
+                                    Text(
+                                        text = tx.transactionDate.take(10),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = textSecondary
+                                    )
+                                }
+                            }
+
+                            if (index < data.recentTransactions.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    thickness = 1.dp,
+                                    color = borderColor
                                 )
                             }
                         }
@@ -467,194 +737,228 @@ fun NativeDashboardScreen(
         }
     }
 
-    // ADD ACCOUNT MODAL
-    if (showAddAccount) {
+    // ADD BANK ACCOUNT MODAL
+    if (showAddBankDialog) {
         AlertDialog(
-            onDismissRequest = { showAddAccount = false },
-            title = { Text("Add Bank Account", fontWeight = FontWeight.Black) },
+            onDismissRequest = { if (!isSubmittingBank) showAddBankDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = bentoSurfaceColor(),
+            title = {
+                Text("Add Bank Account", style = MaterialTheme.typography.titleLarge, color = textPrimary)
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
-                        value = bankNameInput,
-                        onValueChange = { bankNameInput = it },
+                        value = bankName,
+                        onValueChange = { bankName = it },
                         label = { Text("Bank Name (e.g. Kotak, SBI)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = nicknameInput,
-                        onValueChange = { nicknameInput = it },
-                        label = { Text("Account Nickname (e.g. Salary)") },
+                        value = accountNickname,
+                        onValueChange = { accountNickname = it },
+                        label = { Text("Account Nickname") },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = last4Input,
-                        onValueChange = { if (it.length <= 4) last4Input = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Last 4 Digits (for SMS Match)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = openingBalInput,
-                        onValueChange = { openingBalInput = it },
-                        label = { Text("Opening Balance (₹)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("SAVINGS", "CURRENT", "CASH", "CREDIT_CARD").forEach { t ->
-                            NeoFilterPill(
-                                label = t.take(4),
-                                selected = accountTypeInput == t,
-                                onClick = { accountTypeInput = t }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = lastFour,
+                            onValueChange = { if (it.length <= 4) lastFour = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Last 4 Digits") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = openingBalance,
+                            onValueChange = { openingBalance = it },
+                            label = { Text("Opening ₹") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("SAVINGS", "CURRENT", "CASH").forEach { type ->
+                            BentoPill(
+                                label = type,
+                                selected = accountType == type,
+                                onClick = { accountType = type }
                             )
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(
-                    enabled = !actionSubmitting && bankNameInput.isNotBlank() && nicknameInput.isNotBlank(),
+                BentoPrimaryButton(
+                    text = if (isSubmittingBank) "Saving..." else "Create",
+                    enabled = !isSubmittingBank && bankName.isNotBlank(),
                     onClick = {
+                        val token = authToken?.trim().orEmpty()
+                        if (token.isEmpty()) return@BentoPrimaryButton
                         scope.launch {
-                            actionSubmitting = true
+                            isSubmittingBank = true
                             try {
                                 val api = ApiClient.create(serverUrl)
-                                val resp = withContext(Dispatchers.IO) {
-                                    api.createAccount(
-                                        authToken = "Bearer $authToken",
-                                        request = CreateAccountRequest(
-                                            bankName = bankNameInput.trim(),
-                                            accountNickname = nicknameInput.trim(),
-                                            lastFourDigits = last4Input.ifBlank { null },
-                                            accountType = accountTypeInput,
-                                            openingBalance = openingBalInput.ifBlank { "0" }
-                                        )
+                                val res = api.createAccount(
+                                    "Bearer $token",
+                                    CreateAccountRequest(
+                                        bankName = bankName.trim(),
+                                        accountNickname = accountNickname.trim().ifBlank { "${bankName.trim()} Account" },
+                                        lastFourDigits = lastFour.trim().ifBlank { null },
+                                        accountType = accountType,
+                                        openingBalance = openingBalance.trim().ifBlank { "0" }
                                     )
-                                }
-                                if (resp.isSuccessful) {
-                                    showAddAccount = false
+                                )
+                                if (res.isSuccessful) {
+                                    actionFeedback = "Added ${bankName.trim()} cleanly."
+                                    bankName = ""
+                                    accountNickname = ""
+                                    lastFour = ""
+                                    openingBalance = "0"
+                                    showAddBankDialog = false
                                     loadDashboard()
+                                } else {
+                                    errorMessage = res.body()?.message ?: "Failed to create account"
                                 }
+                            } catch (e: Exception) {
+                                errorMessage = e.localizedMessage ?: "Network error"
                             } finally {
-                                actionSubmitting = false
+                                isSubmittingBank = false
                             }
                         }
                     }
-                ) {
-                    Text(if (actionSubmitting) "Saving..." else "Create")
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddBankDialog = false }, enabled = !isSubmittingBank) {
+                    Text("Cancel", color = textSecondary)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddAccount = false }) { Text("Cancel") }
             }
         )
     }
 
-    // DELETE ACCOUNT CONFIRM DIALOG
-    if (deleteTarget != null) {
-        val target = deleteTarget!!
+    // DELETE ACCOUNT CONFIRMATION DIALOG
+    accountToDelete?.let { acct ->
         AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete ${target.accountNickname}?", color = NegativeRed, fontWeight = FontWeight.Black) },
-            text = { Text("Removes ${target.bankName} and its associated transactions permanently.") },
+            onDismissRequest = { if (!isDeletingAccount) accountToDelete = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = bentoSurfaceColor(),
+            title = { Text("Remove ${acct.accountNickname}?", color = textPrimary) },
+            text = {
+                Text(
+                    "This deletes ${acct.bankName} and recalculates your net worth immediately.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = textSecondary
+                )
+            },
             confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = NegativeRed, contentColor = Color.White),
-                    enabled = !actionSubmitting,
+                BentoPrimaryButton(
+                    text = if (isDeletingAccount) "Deleting..." else "Delete",
+                    containerColor = NegativeRed,
+                    contentColor = Color.White,
+                    enabled = !isDeletingAccount,
                     onClick = {
+                        val token = authToken?.trim().orEmpty()
                         scope.launch {
-                            actionSubmitting = true
+                            isDeletingAccount = true
                             try {
-                                val api = ApiClient.create(serverUrl)
-                                withContext(Dispatchers.IO) {
-                                    api.deleteAccount("Bearer $authToken", target.id)
+                                val res = ApiClient.create(serverUrl).deleteAccount("Bearer $token", acct.id)
+                                if (res.isSuccessful) {
+                                    actionFeedback = "Deleted ${acct.accountNickname}."
+                                    accountToDelete = null
+                                    loadDashboard()
+                                } else {
+                                    errorMessage = res.body()?.message ?: "Could not delete account"
                                 }
-                                deleteTarget = null
-                                loadDashboard()
+                            } catch (e: Exception) {
+                                errorMessage = e.localizedMessage ?: "Network error"
                             } finally {
-                                actionSubmitting = false
+                                isDeletingAccount = false
                             }
                         }
                     }
-                ) { Text("Delete") }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { accountToDelete = null }, enabled = !isDeletingAccount) {
+                    Text("Cancel", color = textSecondary)
+                }
             }
         )
     }
 
-    // RENAME RECENT TRANSACTION DIALOG
-    if (renameTarget != null) {
-        val target = renameTarget!!
+    // RENAME TRANSACTION DIALOG
+    txToRename?.let { tx ->
         AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = { Text("Name Where You Spent", fontWeight = FontWeight.Black) },
+            onDismissRequest = { if (!isRenamingTx) txToRename = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = bentoSurfaceColor(),
+            title = { Text("Rename Transaction", color = textPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = renameDesc,
-                        onValueChange = { renameDesc = it },
-                        label = { Text("Where / Purpose") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = renameMerchant,
                         onValueChange = { renameMerchant = it },
-                        label = { Text("Merchant / Person") },
+                        label = { Text("Where did you spend / receive?") },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (categories.isNotEmpty()) {
-                        Text("Category:", style = MaterialTheme.typography.labelSmall)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            categories.take(4).forEach { cat ->
-                                NeoFilterPill(
-                                    label = cat.name.take(8),
-                                    selected = renameCatId == cat.id,
-                                    onClick = { renameCatId = cat.id }
-                                )
-                            }
-                        }
-                    }
+                    OutlinedTextField(
+                        value = renameDesc,
+                        onValueChange = { renameDesc = it },
+                        label = { Text("Label / Description") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
             confirmButton = {
-                Button(
-                    enabled = !actionSubmitting && renameDesc.isNotBlank(),
+                BentoPrimaryButton(
+                    text = if (isRenamingTx) "Saving..." else "Save",
+                    enabled = !isRenamingTx && (renameDesc.isNotBlank() || renameMerchant.isNotBlank()),
                     onClick = {
+                        val token = authToken?.trim().orEmpty()
                         scope.launch {
-                            actionSubmitting = true
+                            isRenamingTx = true
                             try {
-                                val api = ApiClient.create(serverUrl)
-                                withContext(Dispatchers.IO) {
-                                    api.updateTransaction(
-                                        authToken = "Bearer $authToken",
-                                        transactionId = target.id,
-                                        request = UpdateTransactionRequest(
-                                            description = renameDesc.trim(),
-                                            merchant = renameMerchant.trim().ifBlank { null },
-                                            categoryId = renameCatId.ifBlank { null }
-                                        )
+                                val finalDesc = renameDesc.trim().ifBlank { renameMerchant.trim() }
+                                val res = ApiClient.create(serverUrl).updateTransaction(
+                                    "Bearer $token",
+                                    tx.id,
+                                    UpdateTransactionRequest(
+                                        description = finalDesc,
+                                        merchant = renameMerchant.trim().ifBlank { null }
                                     )
+                                )
+                                if (res.isSuccessful) {
+                                    actionFeedback = "Updated label to '$finalDesc'."
+                                    txToRename = null
+                                    loadDashboard()
+                                } else {
+                                    errorMessage = res.body()?.message ?: "Update failed"
                                 }
-                                renameTarget = null
-                                loadDashboard()
+                            } catch (e: Exception) {
+                                errorMessage = e.localizedMessage ?: "Network error"
                             } finally {
-                                actionSubmitting = false
+                                isRenamingTx = false
                             }
                         }
                     }
-                ) { Text("Save") }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { txToRename = null }, enabled = !isRenamingTx) {
+                    Text("Cancel", color = textSecondary)
+                }
             }
         )
     }

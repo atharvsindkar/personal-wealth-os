@@ -4,7 +4,7 @@ interface BrandLogoProps {
   className?: string;
 }
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ className = 'w-10 h-10' }) => {
+export const BrandLogo: React.FC<BrandLogoProps> = ({ className = 'w-9 h-9' }) => {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -13,37 +13,27 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ className = 'w-10 h-10' })
       className={className}
       aria-label="Personal Wealth OS Logo"
     >
-      {/* Neo-Brutalist Sky Shadow */}
-      <rect x="10" y="12" width="48" height="44" rx="10" fill="#38BDF8" />
-      {/* Acid-Lime Vault Body */}
+      <rect width="64" height="64" rx="16" fill="#0F172A" />
+      <rect x="13" y="14" width="17" height="15" rx="4.5" fill="#10B981" />
+      <rect x="34" y="14" width="17" height="15" rx="4.5" fill="#3B82F6" />
       <rect
-        x="6"
-        y="8"
-        width="48"
-        height="44"
-        rx="10"
-        fill="#A3E635"
-        stroke="#0F172A"
-        strokeWidth="3.5"
+        x="13"
+        y="33"
+        width="38"
+        height="17"
+        rx="5"
+        fill="#FFFFFF"
+        fillOpacity="0.1"
+        stroke="#FFFFFF"
+        strokeOpacity="0.22"
+        strokeWidth="1.5"
       />
-      {/* Top Vault Bar */}
-      <rect x="7" y="18" width="46" height="5" fill="#0F172A" />
-      {/* Rupee Symbol (₹) */}
       <path
-        d="M22 29H38M22 35H36M28 29C33.5 29 33.5 38 27 38H22L33 47"
-        stroke="#0F172A"
-        strokeWidth="3.8"
+        d="M27 37.5H37M27 41H35.5M30.5 37.5C33.8 37.5 33.8 43 30 43H27L34.5 47.5"
+        stroke="#FFFFFF"
+        strokeWidth="2.4"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      {/* Live Sync Dot */}
-      <circle
-        cx="46"
-        cy="13"
-        r="3.5"
-        fill="#FFFFFF"
-        stroke="#0F172A"
-        strokeWidth="2"
       />
     </svg>
   );

@@ -1,21 +1,23 @@
 package com.personalwealthos.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.personalwealthos.app.ui.theme.*
 
 @Composable
@@ -34,182 +36,233 @@ fun SettingsScreen(
     onWipeCloudFreshStart: () -> Unit,
     onClearQueue: () -> Unit
 ) {
-    var serverUrl by remember(currentServerUrl) { mutableStateOf(currentServerUrl) }
-    var email by remember { mutableStateOf(loggedInEmail ?: "") }
-    var password by remember { mutableStateOf("") }
-    var showCloudResetConfirm by remember { mutableStateOf(false) }
+    val textPrimary = bentoPrimaryTextColor()
+    val textSecondary = bentoSecondaryTextColor()
+    val subtleBg = bentoSubtleColor()
+
+    var emailInput by remember { mutableStateOf("") }
+    var passwordInput by remember { mutableStateOf("") }
+    var serverUrlInput by remember(currentServerUrl) { mutableStateOf(currentServerUrl) }
+    var showCloudWipeConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Spacer(modifier = Modifier.height(4.dp))
-        Column {
-            Text(text = "CONFIG & ACCOUNT", style = MaterialTheme.typography.labelSmall)
-            Text(text = "Vault Settings", style = MaterialTheme.typography.headlineLarge)
-        }
-
-        // Cloud Authentication Card
-        NeoGlassCard(containerColor = if (isAuthenticated) MintGlass else neoGlassColor()) {
+        // 1. CLOUD ACCOUNT AUTHENTICATION
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isAuthenticated) Icons.Default.CheckCircle else Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = if (isAuthenticated) PositiveGreen else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (isAuthenticated) "Cloud Vault Connected" else "Connect Your Account",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 15.sp
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    BentoIconBadge(
+                        icon = if (isAuthenticated) Icons.Default.VerifiedUser else Icons.Default.Person,
+                        tintColor = if (isAuthenticated) PositiveGreen else CobaltAccent,
+                        containerColor = if (isAuthenticated) bentoMintTint() else bentoBlueTint()
+                    )
+                    Column {
+                        Text(
+                            text = "Wealth OS Account",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = textPrimary
+                        )
+                        Text(
+                            text = if (isAuthenticated) (loggedInEmail ?: "Authenticated") else "Not signed in",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textSecondary
+                        )
+                    }
+                }
+                BentoTag(
+                    text = if (isAuthenticated) "SIGNED IN" else "GUEST",
+                    containerColor = if (isAuthenticated) bentoMintTint() else bentoAmberTint(),
+                    contentColor = if (isAuthenticated) PositiveGreen else AmberAccent
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+
+            if (!authStatusMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = subtleBg,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = authStatusMessage,
+                        modifier = Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textPrimary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             if (isAuthenticated) {
-                Text(
-                    text = "Signed in as ${loggedInEmail ?: "Administrator"}. All native screens & SMS sync are live.",
-                    fontSize = 12.sp
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                NeoBrutalButton(
-                    text = "Sign Out",
-                    icon = Icons.Default.Logout,
-                    containerColor = NegativeRed,
-                    contentColor = Color.White,
-                    onClick = onLogoutClick
+                BentoSecondaryButton(
+                    text = "Sign Out Device",
+                    icon = Icons.AutoMirrored.Filled.Logout,
+                    onClick = onLogoutClick,
+                    contentColor = NegativeRed,
+                    borderColor = NegativeRed.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                Text(
-                    text = "Sign in with your Wealth OS admin credentials to unlock native portfolio views and cloud SMS sync.",
-                    fontSize = 12.sp
+                OutlinedTextField(
+                    value = emailInput,
+                    onValueChange = { emailInput = it },
+                    label = { Text("Email") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Admin Email", fontSize = 12.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Password", fontSize = 12.sp) },
-                    singleLine = true,
+                    value = passwordInput,
+                    onValueChange = { passwordInput = it },
+                    label = { Text("Password") },
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
-                if (!authStatusMessage.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(text = authStatusMessage, fontSize = 12.sp, color = NegativeRed)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                NeoBrutalButton(
+                Spacer(modifier = Modifier.height(12.dp))
+                BentoPrimaryButton(
                     text = if (isLoggingIn) "Connecting..." else "Sign In & Register Device",
-                    icon = Icons.Default.LockOpen,
-                    enabled = !isLoggingIn && email.isNotBlank() && password.isNotBlank(),
-                    onClick = { onLoginSubmit(email.trim(), password) }
+                    icon = Icons.Default.Login,
+                    enabled = !isLoggingIn && emailInput.isNotBlank() && passwordInput.isNotBlank(),
+                    onClick = { onLoginSubmit(emailInput.trim(), passwordInput) },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        // Fresh Start Anchor Card
-        NeoGlassCard(containerColor = GoldGlass) {
-            Text(text = "FRESH START ANCHOR", style = MaterialTheme.typography.labelSmall)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Tracking SMS & UPI payments strictly after: $syncStartText",
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp
+        // 2. FRESH START SYNC ANCHOR & RESET
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                BentoIconBadge(
+                    icon = Icons.Default.Schedule,
+                    tintColor = CobaltAccent,
+                    containerColor = bentoBlueTint()
+                )
+                Column {
+                    Text("Fresh Start Tracking Anchor", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                    Text(
+                        text = "Ignoring older SMS before: $syncStartText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textSecondary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            BentoSecondaryButton(
+                text = "Reset Local Anchor to Now",
+                icon = Icons.Default.Update,
+                onClick = onSetFreshStartNow,
+                modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            NeoBrutalButton(
-                text = "Set Start to Now & Clear Local Queue",
-                icon = Icons.Default.RestartAlt,
-                containerColor = AmberGold,
-                onClick = onSetFreshStartNow
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            BentoSecondaryButton(
+                text = "Clear Local Sync Queue",
+                icon = Icons.Default.CleaningServices,
+                onClick = onClearQueue,
+                modifier = Modifier.fillMaxWidth()
             )
+
             if (isAuthenticated) {
                 Spacer(modifier = Modifier.height(8.dp))
-                NeoBrutalButton(
-                    text = "Full Fresh Start (Wipe Cloud Accounts & History)",
+                BentoSecondaryButton(
+                    text = "Fresh Start Cloud Reset (Wipe All)",
                     icon = Icons.Default.DeleteForever,
-                    containerColor = NegativeRed,
-                    contentColor = Color.White,
-                    onClick = { showCloudResetConfirm = true }
+                    contentColor = NegativeRed,
+                    borderColor = NegativeRed.copy(alpha = 0.4f),
+                    onClick = { showCloudWipeConfirm = true },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        // Server URL Card
-        NeoGlassCard {
-            Text(text = "BACKEND API SERVER", style = MaterialTheme.typography.labelSmall)
-            Spacer(modifier = Modifier.height(6.dp))
-            OutlinedTextField(
-                value = serverUrl,
-                onValueChange = { serverUrl = it },
-                label = { Text("API URL", fontSize = 11.sp) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            NeoBrutalButton(
-                text = "Save API Server",
-                icon = Icons.Default.Save,
-                containerColor = AccentSky,
-                onClick = { onSaveServerUrl(serverUrl.trim()) }
-            )
-        }
-
-        // Device Details Card
-        NeoGlassCard {
-            Text(text = "DEVICE FINGERPRINT", style = MaterialTheme.typography.labelSmall)
+        // 3. SERVER ENDPOINT & DEVICE TELEMETRY
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
+            Text("Cloud API Endpoint", style = MaterialTheme.typography.titleMedium, color = textPrimary)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = deviceFingerprint,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                text = "Device ID: $deviceFingerprint",
+                style = MaterialTheme.typography.labelSmall,
+                color = textSecondary
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            NeoBrutalButton(
-                text = "Prune Synced Cache",
-                containerColor = SurfaceSolidLight,
-                contentColor = AcidLimeInk,
-                onClick = onClearQueue
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = serverUrlInput,
+                onValueChange = { serverUrlInput = it },
+                label = { Text("Backend Base URL") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            BentoPrimaryButton(
+                text = "Save Endpoint URL",
+                icon = Icons.Default.Save,
+                onClick = { onSaveServerUrl(serverUrlInput.trim()) },
+                modifier = Modifier.fillMaxWidth()
             )
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
     }
 
-    if (showCloudResetConfirm) {
+    if (showCloudWipeConfirm) {
         AlertDialog(
-            onDismissRequest = { showCloudResetConfirm = false },
-            title = { Text("Wipe Cloud Data?", color = NegativeRed, fontWeight = FontWeight.Black) },
-            text = { Text("This deletes ALL bank accounts and transaction history from PostgreSQL AND sets your phone tracking anchor to Now.") },
+            onDismissRequest = { showCloudWipeConfirm = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = bentoSurfaceColor(),
+            title = {
+                Text(
+                    "Wipe Cloud History & Accounts?",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "This deletes all existing transactions, transfers, and bank accounts from your cloud vault and resets your SMS tracking anchor to right now so you can re-add banks with clean opening balances.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = textSecondary
+                )
+            },
             confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = NegativeRed, contentColor = Color.White),
+                BentoPrimaryButton(
+                    text = "Yes, Fresh Start",
+                    containerColor = NegativeRed,
+                    contentColor = Color.White,
                     onClick = {
-                        showCloudResetConfirm = false
+                        showCloudWipeConfirm = false
                         onWipeCloudFreshStart()
                     }
-                ) { Text("Wipe Everything") }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showCloudResetConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showCloudWipeConfirm = false }) {
+                    Text("Cancel", color = textSecondary)
+                }
             }
         )
     }

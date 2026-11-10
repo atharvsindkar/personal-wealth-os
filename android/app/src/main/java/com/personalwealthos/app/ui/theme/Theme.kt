@@ -8,24 +8,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
-    primary = AcidLime,
-    onPrimary = AcidLimeInk,
-    secondary = AccentSky,
+    primary = Color.White,
+    onPrimary = ObsidianPrimary,
+    secondary = SkyAccent,
     background = BgDark,
     surface = SurfaceDark,
     onSurface = TextPrimaryDark,
-    surfaceVariant = Color(0xFF1E2638),
+    surfaceVariant = SurfaceSubtleDark,
     outline = BorderDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = AcidLime,
-    onPrimary = AcidLimeInk,
-    secondary = ElectricCobalt,
+    primary = ObsidianPrimary,
+    onPrimary = Color.White,
+    secondary = CobaltAccent,
     background = BgLight,
     surface = SurfaceLight,
     onSurface = TextPrimaryLight,
-    surfaceVariant = Color(0xFFE8E2D5),
+    surfaceVariant = SurfaceSubtleLight,
     outline = BorderLight
 )
 

@@ -1,18 +1,19 @@
 package com.personalwealthos.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.personalwealthos.app.ui.theme.*
 
 @Composable
@@ -30,172 +31,234 @@ fun HomeScreen(
     onNavigatePermissions: () -> Unit,
     onNavigateSettings: () -> Unit
 ) {
+    val textPrimary = bentoPrimaryTextColor()
+    val textSecondary = bentoSecondaryTextColor()
+    val subtleBg = bentoSubtleColor()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Spacer(modifier = Modifier.height(4.dp))
+        // 1. CLOUD PIPELINE STATUS BENTO CARD
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    BentoIconBadge(
+                        icon = if (isAuthenticated) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                        tintColor = if (isAuthenticated) PositiveGreen else NegativeRed,
+                        containerColor = if (isAuthenticated) bentoMintTint() else bentoRedTint()
+                    )
+                    Column {
+                        Text(
+                            text = if (isAuthenticated) "Cloud Pipeline Connected" else "Cloud Not Linked",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = textPrimary
+                        )
+                        Text(
+                            text = "Last sync: $lastSyncTime",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textSecondary
+                        )
+                    }
+                }
 
-        // App Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "COLLECTOR ENGINE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                )
-                Text(
-                    text = "SMS & UPI Sync",
-                    style = MaterialTheme.typography.headlineLarge
+                BentoTag(
+                    text = if (isAuthenticated) "LIVE" else "OFFLINE",
+                    containerColor = if (isAuthenticated) bentoMintTint() else bentoRedTint(),
+                    contentColor = if (isAuthenticated) PositiveGreen else NegativeRed
                 )
             }
 
-            NeoBadge(
-                text = if (isAuthenticated) "CONNECTED" else "SIGN IN",
-                bgColor = if (isAuthenticated) AcidLime else NegativeRed,
-                textColor = if (isAuthenticated) AcidLimeInk else Color.White
-            )
-        }
-
-        if (!isAuthenticated) {
-            NeoGlassCard(containerColor = RedGlass) {
-                Text(
-                    text = "Cloud Sync Not Connected",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 15.sp,
-                    color = NegativeRed
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Transactions remain in Pending until you sign in with your Wealth OS email and password.",
-                    fontSize = 12.sp
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                NeoBrutalButton(
-                    text = "Sign In Now",
-                    icon = Icons.Default.LockOpen,
-                    containerColor = AmberGold,
-                    onClick = onNavigateSettings
-                )
-            }
-        }
-
-        // Hero Sync Card
-        NeoGlassCard(containerColor = neoGlassColor()) {
-            Text(
-                text = "OFFLINE QUEUE",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "$pendingCount Pending" + if (failedCount > 0) " • $failedCount Failed" else "",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Black
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = lastSyncStatus,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Last synced: $lastSyncTime",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    NeoBrutalButton(
-                        text = "Scan SMS",
-                        icon = Icons.Default.Sms,
-                        containerColor = AccentSky,
-                        onClick = onScanSmsClick
-                    )
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = subtleBg
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("Pending Queue", style = MaterialTheme.typography.labelSmall, color = textSecondary)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "$pendingCount",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (pendingCount > 0) AmberAccent else textPrimary
+                        )
+                    }
                 }
-                Box(modifier = Modifier.weight(1f)) {
-                    NeoBrutalButton(
-                        text = "Sync Now",
-                        icon = Icons.Default.Sync,
-                        containerColor = AcidLime,
-                        onClick = onSyncNowClick
-                    )
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = subtleBg
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("Sync Errors", style = MaterialTheme.typography.labelSmall, color = textSecondary)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "$failedCount",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (failedCount > 0) NegativeRed else PositiveGreen
+                        )
+                    }
                 }
+            }
+
+            if (lastSyncStatus.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Status: $lastSyncStatus",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = textSecondary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BentoPrimaryButton(
+                    text = "Sync Now",
+                    icon = Icons.Default.Sync,
+                    onClick = onSyncNowClick,
+                    modifier = Modifier.weight(1f)
+                )
+                BentoSecondaryButton(
+                    text = "Scan SMS",
+                    icon = Icons.Default.Sms,
+                    onClick = onScanSmsClick,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
-        // Service Health Grid
+        // 2. SENSORS HEALTH BENTO GRID
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            NeoGlassCard(
+            BentoCard(
                 modifier = Modifier.weight(1f),
-                containerColor = if (isSmsEnabled) MintGlass else neoGlassColor(),
-                onClick = onNavigatePermissions
+                onClick = onNavigatePermissions,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Sms,
-                    contentDescription = "SMS",
-                    tint = if (isSmsEnabled) PositiveGreen else Color.Gray,
-                    modifier = Modifier.size(22.dp)
+                BentoIconBadge(
+                    icon = Icons.Default.NotificationsActive,
+                    tintColor = if (isNotificationEnabled) PositiveGreen else AmberAccent,
+                    containerColor = if (isNotificationEnabled) bentoMintTint() else bentoAmberTint(),
+                    size = 38.dp,
+                    iconSize = 18.dp
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(text = "Bank SMS", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Text("UPI Alerts", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (isSmsEnabled) "Anchor + Live active" else "Tap to grant",
-                    fontSize = 11.sp
+                    text = if (isNotificationEnabled) "GPay / PhonePe active" else "Tap to grant access",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isNotificationEnabled) PositiveGreen else AmberAccent
                 )
             }
 
-            NeoGlassCard(
+            BentoCard(
                 modifier = Modifier.weight(1f),
-                containerColor = if (isNotificationEnabled) MintGlass else neoGlassColor(),
-                onClick = onNavigatePermissions
+                onClick = onNavigatePermissions,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.NotificationsActive,
-                    contentDescription = "Notifications",
-                    tint = if (isNotificationEnabled) PositiveGreen else Color.Gray,
-                    modifier = Modifier.size(22.dp)
+                BentoIconBadge(
+                    icon = Icons.Default.MarkEmailRead,
+                    tintColor = if (isSmsEnabled) PositiveGreen else AmberAccent,
+                    containerColor = if (isSmsEnabled) bentoMintTint() else bentoAmberTint(),
+                    size = 38.dp,
+                    iconSize = 18.dp
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(text = "UPI Listener", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Text("Bank SMS", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (isNotificationEnabled) "GPay, PhonePe active" else "Tap to enable",
-                    fontSize = 11.sp
+                    text = if (isSmsEnabled) "Auto-parsing active" else "Tap to enable SMS",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isSmsEnabled) PositiveGreen else AmberAccent
                 )
             }
         }
 
-        // Quick Links
-        NeoBrutalButton(
-            text = "Open Local Queue ($pendingCount Pending)",
-            icon = Icons.Default.ListAlt,
-            containerColor = AmberGold,
-            onClick = onNavigateQueue
-        )
+        // 3. QUICK NAVIGATION CARDS
+        BentoCard(
+            onClick = onNavigateQueue,
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                BentoIconBadge(
+                    icon = Icons.Default.Queue,
+                    tintColor = CobaltAccent,
+                    containerColor = bentoBlueTint(),
+                    size = 40.dp,
+                    iconSize = 20.dp
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Inspect Local Queue", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                    Text(
+                        "View SMS/UPI captures & rename entries before or after cloud sync.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textSecondary
+                    )
+                }
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = textSecondary)
+            }
+        }
 
-        NeoBrutalButton(
-            text = "Configure Permissions",
-            icon = Icons.Default.Security,
-            containerColor = SurfaceSolidLight,
-            contentColor = AcidLimeInk,
-            onClick = onNavigatePermissions
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
+        if (!isAuthenticated) {
+            BentoCard(
+                onClick = onNavigateSettings,
+                containerColor = bentoBlueTint(),
+                borderColor = CobaltAccent.copy(alpha = 0.25f),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    BentoIconBadge(
+                        icon = Icons.Default.Key,
+                        tintColor = CobaltAccent,
+                        containerColor = bentoSurfaceColor(),
+                        size = 40.dp,
+                        iconSize = 20.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Sign In Required", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                        Text(
+                            "Connect your account in Settings to upload captured transactions.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textSecondary
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = CobaltAccent)
+                }
+            }
+        }
     }
 }

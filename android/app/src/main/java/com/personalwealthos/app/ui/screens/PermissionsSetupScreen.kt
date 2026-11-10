@@ -1,21 +1,16 @@
 package com.personalwealthos.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Sms
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.personalwealthos.app.ui.theme.*
 
 @Composable
@@ -25,88 +20,118 @@ fun PermissionsSetupScreen(
     onRequestNotificationAccess: () -> Unit,
     onRequestSmsPermission: () -> Unit
 ) {
+    val textPrimary = bentoPrimaryTextColor()
+    val textSecondary = bentoSecondaryTextColor()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Spacer(modifier = Modifier.height(4.dp))
-        Column {
-            Text(text = "SECURITY & ACCESS", style = MaterialTheme.typography.labelSmall)
-            Text(text = "Collector Permissions", style = MaterialTheme.typography.headlineLarge)
-        }
-
-        NeoGlassCard(containerColor = MintGlass) {
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = PositiveGreen, modifier = Modifier.size(18.dp))
-                Text(text = "Offline Regex Parsing Only", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                BentoIconBadge(
+                    icon = Icons.Default.Shield,
+                    tintColor = CobaltAccent,
+                    containerColor = bentoBlueTint()
+                )
+                Column {
+                    Text(
+                        text = "On-Device Collectors",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = textPrimary
+                    )
+                    Text(
+                        text = "Private regex parsing. Only transaction amounts, banks & timestamps leave your phone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textSecondary
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "SMS & UPI notifications are parsed locally on your phone. OTPs, promotional messages, and personal chats are strictly ignored.",
-                style = MaterialTheme.typography.bodyMedium
-            )
         }
 
-        NeoGlassCard {
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "1. Notification Access", fontWeight = FontWeight.Black, fontSize = 15.sp)
-                NeoBadge(
-                    text = if (isNotificationGranted) "GRANTED" else "NEEDED",
-                    bgColor = if (isNotificationGranted) AcidLime else AmberGold
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    BentoIconBadge(
+                        icon = Icons.Default.NotificationsActive,
+                        tintColor = if (isNotificationGranted) PositiveGreen else AmberAccent,
+                        containerColor = if (isNotificationGranted) bentoMintTint() else bentoAmberTint()
+                    )
+                    Column {
+                        Text("UPI Notification Listener", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                        Text("Captures GPay, PhonePe, Paytm, BHIM", style = MaterialTheme.typography.bodySmall, color = textSecondary)
+                    }
+                }
+                BentoTag(
+                    text = if (isNotificationGranted) "ACTIVE" else "REQUIRED",
+                    containerColor = if (isNotificationGranted) bentoMintTint() else bentoAmberTint(),
+                    contentColor = if (isNotificationGranted) PositiveGreen else AmberAccent
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Captures Google Pay, PhonePe, Paytm, and BHIM transaction alerts immediately.",
-                style = MaterialTheme.typography.bodyMedium
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            BentoPrimaryButton(
+                text = if (isNotificationGranted) "Notification Listener Enabled" else "Grant Notification Access",
+                icon = if (isNotificationGranted) Icons.Default.CheckCircle else Icons.Default.Notifications,
+                onClick = onRequestNotificationAccess,
+                enabled = !isNotificationGranted,
+                modifier = Modifier.fillMaxWidth()
             )
-            if (!isNotificationGranted) {
-                Spacer(modifier = Modifier.height(10.dp))
-                NeoBrutalButton(
-                    text = "Enable Notification Listener",
-                    icon = Icons.Default.NotificationsActive,
-                    onClick = onRequestNotificationAccess
-                )
-            }
         }
 
-        NeoGlassCard {
+        BentoCard(contentPadding = PaddingValues(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "2. SMS Permissions", fontWeight = FontWeight.Black, fontSize = 15.sp)
-                NeoBadge(
-                    text = if (isSmsGranted) "GRANTED" else "NEEDED",
-                    bgColor = if (isSmsGranted) AcidLime else AmberGold
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    BentoIconBadge(
+                        icon = Icons.Default.Sms,
+                        tintColor = if (isSmsGranted) PositiveGreen else CobaltAccent,
+                        containerColor = if (isSmsGranted) bentoMintTint() else bentoBlueTint()
+                    )
+                    Column {
+                        Text("Bank SMS Telemetry", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                        Text("Reads Kotak, SBI, HDFC, ICICI alerts", style = MaterialTheme.typography.bodySmall, color = textSecondary)
+                    }
+                }
+                BentoTag(
+                    text = if (isSmsGranted) "GRANTED" else "REQUIRED",
+                    containerColor = if (isSmsGranted) bentoMintTint() else bentoBlueTint(),
+                    contentColor = if (isSmsGranted) PositiveGreen else CobaltAccent
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Captures bank debit & credit alerts (Kotak, SBI, Indian Bank, HDFC, ICICI, Axis) strictly from your Fresh Start time forward.",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (!isSmsGranted) {
-                Spacer(modifier = Modifier.height(10.dp))
-                NeoBrutalButton(
-                    text = "Grant SMS Permission",
-                    icon = Icons.Default.Sms,
-                    onClick = onRequestSmsPermission
-                )
-            }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            BentoPrimaryButton(
+                text = if (isSmsGranted) "SMS Permission Granted" else "Allow Read & Receive SMS",
+                icon = if (isSmsGranted) Icons.Default.CheckCircle else Icons.Default.Sms,
+                onClick = onRequestSmsPermission,
+                enabled = !isSmsGranted,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

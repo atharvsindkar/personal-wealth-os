@@ -5,35 +5,28 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Hard Neo-Brutalist Offset Shadow -->
+    <!-- Top Left Emerald Bento Tile -->
     <path
-        android:fillColor="#38BDF8"
-        android:pathData="M31,31 L83,31 A8,8 0 0,1 91,39 L91,77 A8,8 0 0,1 83,85 L31,85 A8,8 0 0,1 23,77 L23,39 A8,8 0 0,1 31,31 Z" />
+        android:fillColor="#10B981"
+        android:pathData="M30,24 L48,24 A6,6 0 0,1 54,30 L54,46 A6,6 0 0,1 48,52 L30,52 A6,6 0 0,1 24,46 L24,30 A6,6 0 0,1 30,24 Z" />
 
-    <!-- Main Acid-Lime Vault Card -->
+    <!-- Top Right Cobalt Bento Tile -->
     <path
-        android:fillColor="#A3E635"
-        android:strokeColor="#0F172A"
-        android:strokeWidth="3.5"
-        android:pathData="M26,26 L78,26 A8,8 0 0,1 86,34 L86,72 A8,8 0 0,1 78,80 L26,80 A8,8 0 0,1 18,72 L18,34 A8,8 0 0,1 26,26 Z" />
+        android:fillColor="#3B82F6"
+        android:pathData="M60,24 L78,24 A6,6 0 0,1 84,30 L84,46 A6,6 0 0,1 78,52 L60,52 A6,6 0 0,1 54,46 L54,30 A6,6 0 0,1 60,24 Z" />
 
-    <!-- Top Dark Vault Strip -->
+    <!-- Bottom Wide Frosted Vault Bento Tile -->
     <path
-        android:fillColor="#0F172A"
-        android:pathData="M19,37 L85,37 L85,43 L19,43 Z" />
+        android:fillColor="#1E293B"
+        android:strokeColor="#475569"
+        android:strokeWidth="2"
+        android:pathData="M30,58 L78,58 A6,6 0 0,1 84,64 L84,78 A6,6 0 0,1 78,84 L30,84 A6,6 0 0,1 24,78 L24,64 A6,6 0 0,1 30,58 Z" />
 
-    <!-- Rupee Symbol (₹) inside Vault -->
+    <!-- Clean White Rupee Symbol -->
     <path
-        android:strokeColor="#0F172A"
-        android:strokeWidth="4.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M42,50 L62,50 M42,57 L60,57 M49,50 C56,50 56,61 48,61 L42,61 L56,73" />
-
-    <!-- Live Sync Spark Dot -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:strokeColor="#0F172A"
-        android:strokeWidth="2.5"
-        android:pathData="M74,31 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+        android:pathData="M47,64 L61,64 M47,69 L59,69 M52,64 C56.5,64 56.5,72 51.5,72 L47,72 L57.5,79" />
 </vector>

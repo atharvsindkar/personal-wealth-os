@@ -128,14 +128,14 @@ export const DashboardPage: React.FC = () => {
           <button
             onClick={() => refetch()}
             disabled={isRefetching}
-            className="neo-btn-secondary"
+            className="bento-btn-secondary"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefetching ? 'animate-spin' : ''}`} />
             <span>Sync</span>
           </button>
           <Link
             to="/accounts"
-            className="neo-btn-primary"
+            className="bento-btn-primary"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Account</span>
@@ -143,19 +143,16 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Hero Net Worth Card (Neo-Glass Brutalism) */}
-      <div className="neo-card p-8 relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-72 h-72 bg-[#A3E635]/30 dark:bg-[#A3E635]/15 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -bottom-16 left-10 w-64 h-64 bg-sky-400/20 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+      {/* Hero Bento Grid: Net Worth + Financial Health Gauge */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="bento-card p-7 lg:col-span-8 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-secondaryText-light dark:text-secondaryText-dark">
+              <span className="text-xs font-semibold uppercase tracking-wider text-secondaryText-light dark:text-secondaryText-dark">
                 Total Net Worth
               </span>
-              <span className="neo-badge bg-[#A3E635] text-gray-950">
-                Live Ledger
+              <span className="bento-badge bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50">
+                Real-time Ledger
               </span>
             </div>
             <div className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-primaryText-light dark:text-primaryText-dark">
@@ -166,9 +163,9 @@ export const DashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:gap-8 pt-4 md:pt-0 border-t-2 md:border-t-0 border-gray-900/20 dark:border-slate-200/20">
+          <div className="grid grid-cols-2 gap-6 mt-6 pt-5 border-t border-border-light dark:border-border-dark">
             <div>
-              <span className="block text-[11px] font-mono uppercase text-secondaryText-light dark:text-secondaryText-dark mb-0.5 font-bold">
+              <span className="block text-[11px] uppercase tracking-wider text-secondaryText-light dark:text-secondaryText-dark mb-0.5 font-medium">
                 Total Assets
               </span>
               <span className="text-lg font-display font-bold text-positive">
@@ -176,7 +173,7 @@ export const DashboardPage: React.FC = () => {
               </span>
             </div>
             <div>
-              <span className="block text-[11px] font-mono uppercase text-secondaryText-light dark:text-secondaryText-dark mb-0.5 font-bold">
+              <span className="block text-[11px] uppercase tracking-wider text-secondaryText-light dark:text-secondaryText-dark mb-0.5 font-medium">
                 Total Liabilities
               </span>
               <span className="text-lg font-display font-bold text-negative">
@@ -185,16 +182,66 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Bento Financial Health Arc Tile */}
+        <div className="bento-card p-6 lg:col-span-4 flex flex-col items-center justify-center text-center">
+          <span className="text-xs font-semibold uppercase tracking-wider text-secondaryText-light dark:text-secondaryText-dark mb-3">
+            Financial Health
+          </span>
+          <div className="relative w-32 h-32 flex items-center justify-center">
+            <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="currentColor"
+                className="text-gray-200 dark:text-slate-800"
+                strokeWidth="10"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke={
+                  (healthReport?.healthScore ?? 0) >= 80
+                    ? '#10B981'
+                    : (healthReport?.healthScore ?? 0) >= 60
+                    ? '#3B82F6'
+                    : '#F59E0B'
+                }
+                strokeWidth="10"
+                strokeLinecap="round"
+                strokeDasharray={`${((healthReport?.healthScore ?? 50) / 100) * 314.16} 314.16`}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="font-display text-3xl font-bold text-primaryText-light dark:text-primaryText-dark">
+                {healthReport?.healthScore ?? '--'}
+              </span>
+              <span className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
+                / 100
+              </span>
+            </div>
+          </div>
+          <span className="mt-3 text-xs font-semibold text-primaryText-light dark:text-primaryText-dark">
+            {healthReport?.scoreBand ?? 'CALCULATING'}
+          </span>
+          <span className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark mt-0.5">
+            {healthReport ? `${healthReport.runwayMonths} mo runway` : 'Checking balance sheet'}
+          </span>
+        </div>
       </div>
 
-      {/* Monthly Cash Flow Stats */}
+      {/* Monthly Cash Flow Bento Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="neo-card-interactive p-5 flex flex-col justify-between">
+        <div className="bento-card-interactive p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-mono font-bold uppercase text-secondaryText-light dark:text-secondaryText-dark">
+            <span className="text-xs font-semibold text-secondaryText-light dark:text-secondaryText-dark">
               Monthly Income
             </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-400/25 border-2 border-gray-900 dark:border-emerald-400 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shadow-[2px_2px_0px_0px_#111827]">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <ArrowDownLeft className="w-4 h-4" />
             </div>
           </div>
@@ -208,12 +255,12 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="neo-card-interactive p-5 flex flex-col justify-between">
+        <div className="bento-card-interactive p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-mono font-bold uppercase text-secondaryText-light dark:text-secondaryText-dark">
+            <span className="text-xs font-semibold text-secondaryText-light dark:text-secondaryText-dark">
               Monthly Expenses
             </span>
-            <div className="w-9 h-9 rounded-xl bg-red-400/25 border-2 border-gray-900 dark:border-red-400 flex items-center justify-center text-red-700 dark:text-red-300 shadow-[2px_2px_0px_0px_#111827]">
+            <div className="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-950/40 flex items-center justify-center text-red-600 dark:text-red-400">
               <ArrowUpRight className="w-4 h-4" />
             </div>
           </div>
@@ -227,12 +274,12 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="neo-card-interactive p-5 flex flex-col justify-between">
+        <div className="bento-card-interactive p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-mono font-bold uppercase text-secondaryText-light dark:text-secondaryText-dark">
+            <span className="text-xs font-semibold text-secondaryText-light dark:text-secondaryText-dark">
               Net Savings
             </span>
-            <div className="w-9 h-9 rounded-xl bg-[#A3E635] border-2 border-gray-900 flex items-center justify-center text-gray-950 shadow-[2px_2px_0px_0px_#111827]">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center text-blue-600 dark:text-blue-400">
               <PiggyBank className="w-4 h-4" />
             </div>
           </div>
@@ -241,7 +288,7 @@ export const DashboardPage: React.FC = () => {
               {data.cashFlow.savingsFormatted}
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="neo-badge bg-sky-300 text-gray-950">
+              <span className="bento-badge bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800/40">
                 {data.cashFlow.savingsRatePercentage.toFixed(1)}% Rate
               </span>
               <span className="text-[11px] text-secondaryText-light dark:text-secondaryText-dark">
@@ -252,9 +299,9 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* FINANCIAL INTELLIGENCE & HEALTH SCORE */}
+      {/* FINANCIAL INTELLIGENCE & INSIGHTS */}
       {healthReport && (
-        <div className="neo-card p-6 space-y-4">
+        <div className="bento-card p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-border-light dark:border-border-dark gap-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-accent/10 dark:bg-accent-dark/10 flex items-center justify-center text-accent dark:text-accent-dark">

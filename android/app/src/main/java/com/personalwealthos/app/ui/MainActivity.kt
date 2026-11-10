@@ -12,8 +12,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -140,65 +139,82 @@ class MainActivity : ComponentActivity() {
                     SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(syncStartEpoch))
                 }
 
+                val navItemColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = CobaltAccent,
+                    selectedTextColor = CobaltAccent,
+                    indicatorColor = bentoBlueTint(),
+                    unselectedIconColor = bentoSecondaryTextColor(),
+                    unselectedTextColor = bentoSecondaryTextColor()
+                )
+
                 Scaffold(
-                    containerColor = Color.Transparent,
+                    containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
-                        Surface(
-                            color = neoGlassColor(),
-                            modifier = Modifier.border(BorderStroke(2.dp, neoBorderColor()))
-                        ) {
-                            NavigationBar(
-                                containerColor = Color.Transparent,
-                                tonalElevation = 0.dp
-                            ) {
-                                NavigationBarItem(
-                                    selected = currentTab == "overview",
-                                    onClick = { currentTab = "overview" },
-                                    icon = { Icon(Icons.Default.AccountBalance, contentDescription = "Home") },
-                                    label = { Text("Home", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "ledger",
-                                    onClick = { currentTab = "ledger" },
-                                    icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Ledger") },
-                                    label = { Text("Ledger", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "wealth",
-                                    onClick = { currentTab = "wealth" },
-                                    icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Wealth") },
-                                    label = { Text("Wealth", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "collector",
-                                    onClick = { currentTab = "collector" },
-                                    icon = {
-                                        BadgedBox(
-                                            badge = {
-                                                if (pendingCount > 0) {
-                                                    Badge { Text(pendingCount.toString()) }
+                        Surface(color = bentoSurfaceColor()) {
+                            Column {
+                                HorizontalDivider(thickness = 1.dp, color = bentoBorderColor())
+                                NavigationBar(
+                                    containerColor = bentoSurfaceColor(),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    NavigationBarItem(
+                                        selected = currentTab == "overview",
+                                        onClick = { currentTab = "overview" },
+                                        colors = navItemColors,
+                                        icon = { Icon(Icons.Default.AccountBalance, contentDescription = "Home") },
+                                        label = { Text("Home", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == "ledger",
+                                        onClick = { currentTab = "ledger" },
+                                        colors = navItemColors,
+                                        icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Ledger") },
+                                        label = { Text("Ledger", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == "wealth",
+                                        onClick = { currentTab = "wealth" },
+                                        colors = navItemColors,
+                                        icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Wealth") },
+                                        label = { Text("Wealth", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == "collector",
+                                        onClick = { currentTab = "collector" },
+                                        colors = navItemColors,
+                                        icon = {
+                                            BadgedBox(
+                                                badge = {
+                                                    if (pendingCount > 0) {
+                                                        Badge(
+                                                            containerColor = CobaltAccent,
+                                                            contentColor = Color.White
+                                                        ) { Text(pendingCount.toString()) }
+                                                    }
                                                 }
+                                            ) {
+                                                Icon(Icons.Default.Sensors, contentDescription = "Sync")
                                             }
-                                        ) {
-                                            Icon(Icons.Default.Sensors, contentDescription = "Collector")
-                                        }
-                                    },
-                                    label = { Text("Collector", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                                )
-                                NavigationBarItem(
-                                    selected = currentTab == "settings",
-                                    onClick = { currentTab = "settings" },
-                                    icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
-                                    label = { Text("Settings", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                                )
+                                        },
+                                        label = { Text("Sync", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                                    )
+                                    NavigationBarItem(
+                                        selected = currentTab == "settings",
+                                        onClick = { currentTab = "settings" },
+                                        colors = navItemColors,
+                                        icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
+                                        label = { Text("Settings", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                                    )
+                                }
                             }
                         }
                     }
                 ) { innerPadding ->
-                    NeoMeshBackground(
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
+                            .background(MaterialTheme.colorScheme.background)
                     ) {
                         when (currentTab) {
                             "overview" -> NativeDashboardScreen(
@@ -224,20 +240,20 @@ class MainActivity : ComponentActivity() {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        .padding(horizontal = 18.dp, vertical = 12.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    NeoFilterPill(
+                                    BentoPill(
                                         label = "Monitor",
                                         selected = collectorSubTab == "monitor",
                                         onClick = { collectorSubTab = "monitor" }
                                     )
-                                    NeoFilterPill(
+                                    BentoPill(
                                         label = "Queue ($pendingCount)",
                                         selected = collectorSubTab == "queue",
                                         onClick = { collectorSubTab = "queue" }
                                     )
-                                    NeoFilterPill(
+                                    BentoPill(
                                         label = "Permissions",
                                         selected = collectorSubTab == "perms",
                                         onClick = { collectorSubTab = "perms" }

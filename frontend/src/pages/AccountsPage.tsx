@@ -180,7 +180,7 @@ export const AccountsPage: React.FC = () => {
 
         <button
           onClick={openAddModal}
-          className="neo-btn-primary self-start sm:self-auto"
+          className="bento-btn-primary self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Add Account</span>
@@ -220,7 +220,7 @@ export const AccountsPage: React.FC = () => {
             return (
               <div
                 key={acc.id}
-                className={`neo-card-interactive p-6 flex flex-col justify-between ${
+                className={`bento-card-interactive p-6 flex flex-col justify-between ${
                   isClosed ? 'opacity-60 border-dashed' : ''
                 }`}
               >

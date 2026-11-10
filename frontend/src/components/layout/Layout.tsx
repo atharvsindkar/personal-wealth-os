@@ -27,7 +27,7 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden neo-mesh-bg text-primaryText-light dark:text-primaryText-dark">
+    <div className="flex h-screen overflow-hidden bento-bg text-primaryText-light dark:text-primaryText-dark">
       {/* Desktop Sidebar */}
       <div className="hidden md:flex md:flex-shrink-0">
         <Sidebar />

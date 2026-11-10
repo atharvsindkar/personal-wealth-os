@@ -1,27 +1,40 @@
 package com.personalwealthos.app.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.personalwealthos.app.data.local.SyncStatus
 import com.personalwealthos.app.data.local.TransactionEntity
 import com.personalwealthos.app.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.*
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private fun formatQueueRupees(paise: Long): String {
+    val rupees = paise / 100.0
+    return String.format(Locale.US, "₹%.2f", rupees)
+}
+
+private fun formatQueueTimestamp(epochMillis: Long): String {
+    return try {
+        val dt = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        dt.format(DateTimeFormatter.ofPattern("dd MMM, hh:mm a"))
+    } catch (_: Exception) {
+        ""
+    }
+}
 
 @Composable
 fun TransactionQueueScreen(
@@ -29,219 +42,223 @@ fun TransactionQueueScreen(
     onSyncNowClick: () -> Unit,
     onEditTransaction: (id: String, description: String, merchant: String?) -> Unit
 ) {
-    var selectedFilter by remember { mutableStateOf<SyncStatus?>(null) }
-    var editTarget by remember { mutableStateOf<TransactionEntity?>(null) }
+    val textPrimary = bentoPrimaryTextColor()
+    val textSecondary = bentoSecondaryTextColor()
+    val subtleBg = bentoSubtleColor()
+
+    var editingItem by remember { mutableStateOf<TransactionEntity?>(null) }
     var editDesc by remember { mutableStateOf("") }
     var editMerchant by remember { mutableStateOf("") }
 
-    val filteredList = remember(transactions, selectedFilter) {
-        if (selectedFilter == null) transactions
-        else transactions.filter { it.syncStatus == selectedFilter }
-    }
-
-    val dateFormat = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
-
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(text = "LOCAL ROOM QUEUE", style = MaterialTheme.typography.labelSmall)
-                Text(text = "Captured Messages", style = MaterialTheme.typography.titleMedium)
-            }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Capture Queue (${transactions.size})",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = textPrimary
+                    )
+                    Text(
+                        text = "Tap any item to name where you spent it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textSecondary
+                    )
+                }
 
-            Box(modifier = Modifier.width(120.dp)) {
-                NeoBrutalButton(
+                BentoPrimaryButton(
                     text = "Sync",
                     icon = Icons.Default.Sync,
-                    onClick = onSyncNowClick
+                    onClick = onSyncNowClick,
+                    modifier = Modifier.height(42.dp)
                 )
             }
         }
 
-        // Filter Chips
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            NeoFilterPill(
-                label = "All (${transactions.size})",
-                selected = selectedFilter == null,
-                onClick = { selectedFilter = null }
-            )
-            NeoFilterPill(
-                label = "Pending",
-                selected = selectedFilter == SyncStatus.PENDING,
-                onClick = { selectedFilter = SyncStatus.PENDING }
-            )
-            NeoFilterPill(
-                label = "Synced",
-                selected = selectedFilter == SyncStatus.SYNCED,
-                onClick = { selectedFilter = SyncStatus.SYNCED }
-            )
-            NeoFilterPill(
-                label = "Failed",
-                selected = selectedFilter == SyncStatus.FAILED,
-                onClick = { selectedFilter = SyncStatus.FAILED }
-            )
-        }
-
-        if (filteredList.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                NeoGlassCard {
-                    Text(
-                        text = "No detected transactions in this queue.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+        if (transactions.isEmpty()) {
+            item {
+                BentoCard(contentPadding = PaddingValues(24.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        BentoIconBadge(
+                            icon = Icons.Default.Inbox,
+                            tintColor = CobaltAccent,
+                            containerColor = bentoBlueTint(),
+                            size = 50.dp,
+                            iconSize = 24.dp
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Local Queue Clean",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "New UPI alerts and Bank SMS after your Fresh Start anchor will queue here before syncing.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textSecondary
+                        )
+                    }
                 }
             }
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(filteredList, key = { it.clientQueueId }) { tx ->
-                    val isDebit = tx.direction == "DEBIT"
-                    val rupees = tx.amountPaise.toDouble() / 100.0
+            items(transactions, key = { it.clientQueueId }) { item ->
+                val isCredit = item.direction.equals("CREDIT", ignoreCase = true)
+                val statusColors = when (item.syncStatus) {
+                    SyncStatus.SYNCED -> bentoMintTint() to PositiveGreen
+                    SyncStatus.DUPLICATE -> bentoBlueTint() to CobaltAccent
+                    SyncStatus.PENDING -> bentoAmberTint() to AmberAccent
+                    SyncStatus.FAILED -> bentoRedTint() to NegativeRed
+                }
 
-                    NeoGlassCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(text = tx.bankName, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                                if (tx.accountLastFour != null) {
-                                    NeoBadge(text = "••${tx.accountLastFour}", bgColor = AmberGold)
-                                }
-                            }
+                BentoCard(
+                    onClick = {
+                        editingItem = item
+                        editDesc = item.description
+                        editMerchant = item.merchant ?: ""
+                    },
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BentoTag(
+                            text = item.syncStatus.name,
+                            containerColor = statusColors.first,
+                            contentColor = statusColors.second
+                        )
+                        Text(
+                            text = "${item.bankName}${item.accountLastFour?.let { " ••$it" } ?: ""} · ${item.sourceType.replace("_", " ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = textSecondary
+                        )
+                    }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = if (isDebit) "-₹%.2f".format(rupees) else "+₹%.2f".format(rupees),
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 15.sp,
-                                    color = if (isDebit) NegativeRed else PositiveGreen
-                                )
-                                if (tx.syncStatus == SyncStatus.PENDING || tx.syncStatus == SyncStatus.FAILED) {
-                                    IconButton(
-                                        onClick = {
-                                            editTarget = tx
-                                            editDesc = tx.description
-                                            editMerchant = tx.merchant ?: ""
-                                        },
-                                        modifier = Modifier.size(26.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Edit,
-                                            contentDescription = "Name transaction",
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                }
-                            }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.merchant?.takeIf { it.isNotBlank() } ?: item.description,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = formatQueueTimestamp(item.transactionDate),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = textSecondary
+                            )
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = tx.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Text(
+                            text = "${if (isCredit) "+" else "-"}${formatQueueRupees(item.amountPaise)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isCredit) PositiveGreen else textPrimary
+                        )
+                    }
+
+                    if (item.rawSnippet.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = subtleBg,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = dateFormat.format(Date(tx.transactionDate)),
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-
-                            val badgeColor = when (tx.syncStatus) {
-                                SyncStatus.PENDING -> AmberGold
-                                SyncStatus.SYNCED -> AcidLime
-                                SyncStatus.DUPLICATE -> Color.LightGray
-                                SyncStatus.FAILED -> NegativeRed
-                            }
-                            NeoBadge(
-                                text = tx.syncStatus.name,
-                                bgColor = badgeColor,
-                                textColor = if (tx.syncStatus == SyncStatus.FAILED) Color.White else AcidLimeInk
+                                text = item.rawSnippet,
+                                modifier = Modifier.padding(10.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
 
-                        if (!tx.lastSyncError.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(text = tx.lastSyncError, fontSize = 11.sp, color = NegativeRed)
-                        }
+                    if (!item.lastSyncError.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Error: ${item.lastSyncError}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NegativeRed
+                        )
                     }
                 }
             }
         }
     }
 
-    if (editTarget != null) {
+    editingItem?.let { target ->
         AlertDialog(
-            onDismissRequest = { editTarget = null },
-            title = { Text("Name Where You Spent", fontWeight = FontWeight.Black) },
+            onDismissRequest = { editingItem = null },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = bentoSurfaceColor(),
+            title = { Text("Label Captured Transaction", color = textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = editDesc,
-                        onValueChange = { editDesc = it },
-                        label = { Text("Where / Purpose") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        text = "${formatQueueRupees(target.amountPaise)} · ${target.bankName}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = textSecondary
                     )
                     OutlinedTextField(
                         value = editMerchant,
                         onValueChange = { editMerchant = it },
-                        label = { Text("Merchant / Person (Optional)") },
+                        label = { Text("Where did you spend / receive?") },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editDesc,
+                        onValueChange = { editDesc = it },
+                        label = { Text("Note / Description") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                Button(
+                BentoPrimaryButton(
+                    text = "Save",
+                    enabled = editDesc.isNotBlank() || editMerchant.isNotBlank(),
                     onClick = {
-                        val target = editTarget
-                        if (target != null && editDesc.isNotBlank()) {
-                            onEditTransaction(
-                                target.clientQueueId,
-                                editDesc.trim(),
-                                editMerchant.trim().ifBlank { null }
-                            )
-                            editTarget = null
-                        }
+                        val finalDesc = editDesc.trim().ifBlank { editMerchant.trim() }
+                        val finalMerchant = editMerchant.trim().ifBlank { null }
+                        onEditTransaction(target.clientQueueId, finalDesc, finalMerchant)
+                        editingItem = null
                     }
-                ) { Text("Save") }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { editTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { editingItem = null }) {
+                    Text("Cancel", color = textSecondary)
+                }
             }
         )
     }
