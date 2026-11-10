@@ -323,14 +323,14 @@ class MainActivity : ComponentActivity() {
                                         .apply()
                                     authToken = null
                                     loggedInEmail = null
-                                    Toast.makeText(this, "Signed out", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this@MainActivity, "Signed out", Toast.LENGTH_SHORT).show()
                                 },
                                 onSaveServerUrl = { newApiUrl ->
                                     val cleanApi = ApiClient.normalizeBaseUrl(newApiUrl)
                                     prefs.edit().putString("server_url", cleanApi).apply()
                                     serverUrl = cleanApi
                                     apiRefreshSignal++
-                                    Toast.makeText(this, "API Server URL updated", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this@MainActivity, "API Server URL updated", Toast.LENGTH_SHORT).show()
                                 },
                                 onSetFreshStartNow = {
                                     lifecycleScope.launch {
