@@ -484,6 +484,12 @@ data class CategoryBreakdownItemDto(
     val transactionCount: Int = 0
 )
 
+data class CategoryBreakdownResponseDto(
+    val categories: List<CategoryBreakdownItemDto> = emptyList(),
+    val totalExpensePaise: String = "0",
+    val totalExpenseFormatted: String = "₹0.00"
+)
+
 data class StatementPreviewRowDto(
     val index: Int = 0,
     val date: String = "",
@@ -633,7 +639,7 @@ interface WealthOsApiService {
     suspend fun getCategoryBreakdown(
         @Header("Authorization") authToken: String,
         @Query("timeframe") timeframe: String = "1M"
-    ): Response<GenericApiResponse<List<CategoryBreakdownItemDto>>>
+    ): Response<GenericApiResponse<CategoryBreakdownResponseDto>>
 
     // Assets & Gold
     @GET("api/v1/wealth/assets")

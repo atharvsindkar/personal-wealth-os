@@ -99,7 +99,7 @@ fun NativeWealthScreen(
                     if (res.isSuccessful && res.body()?.data != null) healthReport = res.body()!!.data
                 }
                 api.getCategoryBreakdown(bearer, "1M").let { res ->
-                    if (res.isSuccessful && res.body()?.data != null) categoryBreakdown = res.body()!!.data!!
+                    if (res.isSuccessful && res.body()?.data != null) categoryBreakdown = res.body()!!.data!!.categories
                 }
                 api.listAssets(bearer).let { res ->
                     if (res.isSuccessful && res.body()?.data != null) assetsList = res.body()!!.data!!
@@ -301,7 +301,8 @@ fun NativeWealthScreen(
                                     Surface(shape = RoundedCornerShape(12.dp), color = subtleBg, modifier = Modifier.fillMaxWidth()) {
                                         Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text("Runway", style = MaterialTheme.typography.labelMedium, color = textSecondary)
-                                            Text("${"%.1f".format(report.runwayMonths)} mo", style = MaterialTheme.typography.labelLarge, color = textPrimary)
+                                            val runwayText = if (report.runwayMonths >= 999.0) "999+ mo" else "${"%.1f".format(report.runwayMonths)} mo"
+                                            Text(runwayText, style = MaterialTheme.typography.labelLarge, color = textPrimary)
                                         }
                                     }
                                     Surface(shape = RoundedCornerShape(12.dp), color = subtleBg, modifier = Modifier.fillMaxWidth()) {
