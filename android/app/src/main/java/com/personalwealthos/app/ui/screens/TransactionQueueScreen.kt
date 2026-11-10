@@ -1,23 +1,25 @@
 package com.personalwealthos.app.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personalwealthos.app.data.local.SyncStatus
 import com.personalwealthos.app.data.local.TransactionEntity
-import com.personalwealthos.app.ui.theme.NegativeRed
-import com.personalwealthos.app.ui.theme.PositiveGreen
+import com.personalwealthos.app.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -42,195 +44,158 @@ fun TransactionQueueScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(
-                    text = "LOCAL QUEUE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-                Text(
-                    text = "Detected Transactions",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontSize = 20.sp
-                )
+                Text(text = "LOCAL ROOM QUEUE", style = MaterialTheme.typography.labelSmall)
+                Text(text = "Captured Messages", style = MaterialTheme.typography.titleMedium)
             }
 
-            Button(
-                onClick = onSyncNowClick,
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(text = "Sync", fontSize = 12.sp)
+            Box(modifier = Modifier.width(120.dp)) {
+                NeoBrutalButton(
+                    text = "Sync",
+                    icon = Icons.Default.Sync,
+                    onClick = onSyncNowClick
+                )
             }
         }
 
         // Filter Chips
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
+            NeoFilterPill(
+                label = "All (${transactions.size})",
                 selected = selectedFilter == null,
-                onClick = { selectedFilter = null },
-                label = { Text("All (${transactions.size})", fontSize = 11.sp) }
+                onClick = { selectedFilter = null }
             )
-            FilterChip(
+            NeoFilterPill(
+                label = "Pending",
                 selected = selectedFilter == SyncStatus.PENDING,
-                onClick = { selectedFilter = SyncStatus.PENDING },
-                label = { Text("Pending", fontSize = 11.sp) }
+                onClick = { selectedFilter = SyncStatus.PENDING }
             )
-            FilterChip(
+            NeoFilterPill(
+                label = "Synced",
                 selected = selectedFilter == SyncStatus.SYNCED,
-                onClick = { selectedFilter = SyncStatus.SYNCED },
-                label = { Text("Synced", fontSize = 11.sp) }
+                onClick = { selectedFilter = SyncStatus.SYNCED }
             )
-            FilterChip(
+            NeoFilterPill(
+                label = "Failed",
                 selected = selectedFilter == SyncStatus.FAILED,
-                onClick = { selectedFilter = SyncStatus.FAILED },
-                label = { Text("Failed", fontSize = 11.sp) }
+                onClick = { selectedFilter = SyncStatus.FAILED }
             )
         }
 
         if (filteredList.isEmpty()) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 40.dp),
+                modifier = Modifier.fillMaxSize().padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "No transactions in this queue.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
+                NeoGlassCard {
+                    Text(
+                        text = "No detected transactions in this queue.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(filteredList, key = { it.clientQueueId }) { tx ->
                     val isDebit = tx.direction == "DEBIT"
                     val rupees = tx.amountPaise.toDouble() / 100.0
 
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                    NeoGlassCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = tx.bankName,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
-                                    )
-                                    if (tx.accountLastFour != null) {
-                                        Text(
-                                            text = "•• ${tx.accountLastFour}",
-                                            fontSize = 11.sp,
-                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                Text(text = tx.bankName, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                                if (tx.accountLastFour != null) {
+                                    NeoBadge(text = "••${tx.accountLastFour}", bgColor = AmberGold)
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = if (isDebit) "-₹%.2f".format(rupees) else "+₹%.2f".format(rupees),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 15.sp,
+                                    color = if (isDebit) NegativeRed else PositiveGreen
+                                )
+                                if (tx.syncStatus == SyncStatus.PENDING || tx.syncStatus == SyncStatus.FAILED) {
+                                    IconButton(
+                                        onClick = {
+                                            editTarget = tx
+                                            editDesc = tx.description
+                                            editMerchant = tx.merchant ?: ""
+                                        },
+                                        modifier = Modifier.size(26.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "Name transaction",
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
                                 }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = if (isDebit) "-₹%.2f".format(rupees) else "+₹%.2f".format(rupees),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = if (isDebit) NegativeRed else PositiveGreen
-                                    )
-                                    if (tx.syncStatus == SyncStatus.PENDING || tx.syncStatus == SyncStatus.FAILED) {
-                                        IconButton(
-                                            onClick = {
-                                                editTarget = tx
-                                                editDesc = tx.description
-                                                editMerchant = tx.merchant ?: ""
-                                            },
-                                            modifier = Modifier.size(26.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Edit,
-                                                contentDescription = "Name transaction",
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
-                                    }
-                                }
                             }
+                        }
 
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = tx.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = tx.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = 12.sp,
-                                maxLines = 2
+                                text = dateFormat.format(Date(tx.transactionDate)),
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = dateFormat.format(Date(tx.transactionDate)),
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                                )
-
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = when (tx.syncStatus) {
-                                        SyncStatus.PENDING -> Color(0xFFF59E0B).copy(alpha = 0.15f)
-                                        SyncStatus.SYNCED -> PositiveGreen.copy(alpha = 0.15f)
-                                        SyncStatus.DUPLICATE -> Color.Gray.copy(alpha = 0.15f)
-                                        SyncStatus.FAILED -> NegativeRed.copy(alpha = 0.15f)
-                                    }
-                                ) {
-                                    Text(
-                                        text = tx.syncStatus.name,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        color = when (tx.syncStatus) {
-                                            SyncStatus.PENDING -> Color(0xFFD97706)
-                                            SyncStatus.SYNCED -> PositiveGreen
-                                            SyncStatus.DUPLICATE -> Color.Gray
-                                            SyncStatus.FAILED -> NegativeRed
-                                        }
-                                    )
-                                }
+                            val badgeColor = when (tx.syncStatus) {
+                                SyncStatus.PENDING -> AmberGold
+                                SyncStatus.SYNCED -> AcidLime
+                                SyncStatus.DUPLICATE -> Color.LightGray
+                                SyncStatus.FAILED -> NegativeRed
                             }
+                            NeoBadge(
+                                text = tx.syncStatus.name,
+                                bgColor = badgeColor,
+                                textColor = if (tx.syncStatus == SyncStatus.FAILED) Color.White else AcidLimeInk
+                            )
+                        }
 
-                            if (!tx.lastSyncError.isNullOrBlank()) {
-                                Text(
-                                    text = tx.lastSyncError,
-                                    fontSize = 11.sp,
-                                    color = NegativeRed
-                                )
-                            }
+                        if (!tx.lastSyncError.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(text = tx.lastSyncError, fontSize = 11.sp, color = NegativeRed)
                         }
                     }
                 }
@@ -241,20 +206,20 @@ fun TransactionQueueScreen(
     if (editTarget != null) {
         AlertDialog(
             onDismissRequest = { editTarget = null },
-            title = { Text("Name Where You Spent", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            title = { Text("Name Where You Spent", fontWeight = FontWeight.Black) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = editDesc,
                         onValueChange = { editDesc = it },
-                        label = { Text("Where / Purpose", fontSize = 12.sp) },
+                        label = { Text("Where / Purpose") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = editMerchant,
                         onValueChange = { editMerchant = it },
-                        label = { Text("Merchant / Person (Optional)", fontSize = 12.sp) },
+                        label = { Text("Merchant / Person (Optional)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -273,14 +238,10 @@ fun TransactionQueueScreen(
                             editTarget = null
                         }
                     }
-                ) {
-                    Text("Save")
-                }
+                ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { editTarget = null }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { editTarget = null }) { Text("Cancel") }
             }
         )
     }

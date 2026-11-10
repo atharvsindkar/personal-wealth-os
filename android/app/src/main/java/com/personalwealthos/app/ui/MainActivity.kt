@@ -12,13 +12,17 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -28,16 +32,13 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.personalwealthos.app.data.local.AppDatabase
 import com.personalwealthos.app.data.remote.ApiClient
+import com.personalwealthos.app.data.remote.FreshStartRequest
 import com.personalwealthos.app.data.remote.LoginRequest
 import com.personalwealthos.app.data.remote.RegisterDeviceRequest
 import com.personalwealthos.app.service.SmsInboxScanner
 import com.personalwealthos.app.service.TransactionSyncWorker
-import com.personalwealthos.app.ui.screens.DashboardWebScreen
-import com.personalwealthos.app.ui.screens.HomeScreen
-import com.personalwealthos.app.ui.screens.PermissionsSetupScreen
-import com.personalwealthos.app.ui.screens.SettingsScreen
-import com.personalwealthos.app.ui.screens.TransactionQueueScreen
-import com.personalwealthos.app.ui.theme.WealthOsTheme
+import com.personalwealthos.app.ui.screens.*
+import com.personalwealthos.app.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,14 +73,15 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("wealth_os_prefs", Context.MODE_PRIVATE)
         SmsInboxScanner.getOrInitSyncStartEpoch(prefs)
 
-        // If SMS permission already granted, check for new SMS since sync_start_epoch on app launch
         if (hasSmsPermission) {
             scanSmsInbox(triggerSyncAfter = false)
         }
 
         setContent {
             WealthOsTheme {
-                var currentTab by remember { mutableStateOf("dashboard") }
+                var currentTab by remember { mutableStateOf("overview") }
+                var collectorSubTab by remember { mutableStateOf("monitor") } // monitor, queue, perms
+
                 val transactions by database.transactionDao().getAllTransactionsFlow()
                     .collectAsState(initial = emptyList())
                 val pendingCount by database.transactionDao().getPendingCountFlow()
@@ -90,11 +92,6 @@ class MainActivity : ComponentActivity() {
                 var serverUrl by remember {
                     mutableStateOf(
                         prefs.getString("server_url", ApiClient.DEFAULT_BASE_URL) ?: ApiClient.DEFAULT_BASE_URL
-                    )
-                }
-                var webUrl by remember {
-                    mutableStateOf(
-                        prefs.getString("web_url", ApiClient.DEFAULT_WEB_URL) ?: ApiClient.DEFAULT_WEB_URL
                     )
                 }
                 var authToken by remember { mutableStateOf(prefs.getString("auth_token", null)) }
@@ -112,13 +109,12 @@ class MainActivity : ComponentActivity() {
                 }
                 var authErrorMessage by remember { mutableStateOf<String?>(null) }
                 var isLoggingIn by remember { mutableStateOf(false) }
-                var dashboardReloadTrigger by remember { mutableIntStateOf(0) }
+                var apiRefreshSignal by remember { mutableIntStateOf(0) }
 
                 val fingerprint = remember {
                     prefs.getString("device_fingerprint", "default-fingerprint") ?: "default-fingerprint"
                 }
 
-                // Listen for background worker updates in SharedPreferences
                 DisposableEffect(prefs) {
                     val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
                         when (key) {
@@ -128,7 +124,7 @@ class MainActivity : ComponentActivity() {
                             "sync_start_epoch" -> syncStartEpoch = sp.getLong("sync_start_epoch", 0L)
                             "last_sync_epoch" -> {
                                 lastSyncEpoch = sp.getLong("last_sync_epoch", 0L)
-                                dashboardReloadTrigger++
+                                apiRefreshSignal++
                             }
                         }
                     }
@@ -145,97 +141,148 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Scaffold(
+                    containerColor = Color.Transparent,
                     bottomBar = {
-                        NavigationBar {
-                            NavigationBarItem(
-                                selected = currentTab == "dashboard",
-                                onClick = { currentTab = "dashboard" },
-                                icon = { Icon(Icons.Default.AccountBalance, contentDescription = "Dashboard") },
-                                label = { Text("Dashboard", fontSize = 10.sp, maxLines = 1) }
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "collector",
-                                onClick = { currentTab = "collector" },
-                                icon = { Icon(Icons.Default.Sensors, contentDescription = "Collector") },
-                                label = { Text("Collector", fontSize = 10.sp, maxLines = 1) }
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "queue",
-                                onClick = { currentTab = "queue" },
-                                icon = {
-                                    BadgedBox(
-                                        badge = {
-                                            if (pendingCount > 0) {
-                                                Badge { Text(pendingCount.toString()) }
+                        Surface(
+                            color = neoGlassColor(),
+                            modifier = Modifier.border(BorderStroke(2.dp, neoBorderColor()))
+                        ) {
+                            NavigationBar(
+                                containerColor = Color.Transparent,
+                                tonalElevation = 0.dp
+                            ) {
+                                NavigationBarItem(
+                                    selected = currentTab == "overview",
+                                    onClick = { currentTab = "overview" },
+                                    icon = { Icon(Icons.Default.AccountBalance, contentDescription = "Home") },
+                                    label = { Text("Home", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                                )
+                                NavigationBarItem(
+                                    selected = currentTab == "ledger",
+                                    onClick = { currentTab = "ledger" },
+                                    icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Ledger") },
+                                    label = { Text("Ledger", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                                )
+                                NavigationBarItem(
+                                    selected = currentTab == "wealth",
+                                    onClick = { currentTab = "wealth" },
+                                    icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Wealth") },
+                                    label = { Text("Wealth", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                                )
+                                NavigationBarItem(
+                                    selected = currentTab == "collector",
+                                    onClick = { currentTab = "collector" },
+                                    icon = {
+                                        BadgedBox(
+                                            badge = {
+                                                if (pendingCount > 0) {
+                                                    Badge { Text(pendingCount.toString()) }
+                                                }
                                             }
+                                        ) {
+                                            Icon(Icons.Default.Sensors, contentDescription = "Collector")
                                         }
-                                    ) {
-                                        Icon(Icons.Default.ListAlt, contentDescription = "Queue")
-                                    }
-                                },
-                                label = { Text("Queue", fontSize = 10.sp, maxLines = 1) }
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "permissions",
-                                onClick = { currentTab = "permissions" },
-                                icon = { Icon(Icons.Default.Security, contentDescription = "Permissions") },
-                                label = { Text("Perms", fontSize = 10.sp, maxLines = 1) }
-                            )
-                            NavigationBarItem(
-                                selected = currentTab == "settings",
-                                onClick = { currentTab = "settings" },
-                                icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
-                                label = { Text("Settings", fontSize = 10.sp, maxLines = 1) }
-                            )
+                                    },
+                                    label = { Text("Collector", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                                )
+                                NavigationBarItem(
+                                    selected = currentTab == "settings",
+                                    onClick = { currentTab = "settings" },
+                                    icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
+                                    label = { Text("Settings", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                                )
+                            }
                         }
                     }
                 ) { innerPadding ->
-                    Surface(
+                    NeoMeshBackground(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
                         when (currentTab) {
-                            "dashboard" -> DashboardWebScreen(
-                                webUrl = webUrl,
+                            "overview" -> NativeDashboardScreen(
+                                serverUrl = serverUrl,
                                 authToken = authToken,
-                                reloadTrigger = dashboardReloadTrigger
+                                refreshSignal = apiRefreshSignal,
+                                onNavigateSettings = { currentTab = "settings" },
+                                onNavigateLedger = { currentTab = "ledger" }
                             )
-                            "collector" -> HomeScreen(
-                                pendingCount = pendingCount,
-                                failedCount = failedCount,
-                                lastSyncTime = lastSyncTimeText,
-                                lastSyncStatus = lastSyncStatus,
-                                isAuthenticated = !authToken.isNullOrBlank(),
-                                isSmsEnabled = hasSmsPermission,
-                                isNotificationEnabled = hasNotificationAccess,
-                                onSyncNowClick = { triggerManualSync(resetFailed = true) },
-                                onScanSmsClick = { scanSmsInbox(triggerSyncAfter = true) },
-                                onNavigateQueue = { currentTab = "queue" },
-                                onNavigatePermissions = { currentTab = "permissions" },
+                            "ledger" -> NativeTransactionsScreen(
+                                serverUrl = serverUrl,
+                                authToken = authToken,
+                                refreshSignal = apiRefreshSignal,
                                 onNavigateSettings = { currentTab = "settings" }
                             )
-                            "queue" -> TransactionQueueScreen(
-                                transactions = transactions,
-                                onSyncNowClick = { triggerManualSync(resetFailed = true) },
-                                onEditTransaction = { id, newDesc, newMerchant ->
-                                    lifecycleScope.launch(Dispatchers.IO) {
-                                        database.transactionDao().updateTransactionDetails(id, newDesc, newMerchant)
-                                        withContext(Dispatchers.Main) {
-                                            Toast.makeText(this@MainActivity, "Transaction named", Toast.LENGTH_SHORT).show()
-                                        }
+                            "wealth" -> NativeWealthScreen(
+                                serverUrl = serverUrl,
+                                authToken = authToken,
+                                refreshSignal = apiRefreshSignal,
+                                onNavigateSettings = { currentTab = "settings" }
+                            )
+                            "collector" -> Column(modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    NeoFilterPill(
+                                        label = "Monitor",
+                                        selected = collectorSubTab == "monitor",
+                                        onClick = { collectorSubTab = "monitor" }
+                                    )
+                                    NeoFilterPill(
+                                        label = "Queue ($pendingCount)",
+                                        selected = collectorSubTab == "queue",
+                                        onClick = { collectorSubTab = "queue" }
+                                    )
+                                    NeoFilterPill(
+                                        label = "Permissions",
+                                        selected = collectorSubTab == "perms",
+                                        onClick = { collectorSubTab = "perms" }
+                                    )
+                                }
+
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    when (collectorSubTab) {
+                                        "monitor" -> HomeScreen(
+                                            pendingCount = pendingCount,
+                                            failedCount = failedCount,
+                                            lastSyncTime = lastSyncTimeText,
+                                            lastSyncStatus = lastSyncStatus,
+                                            isAuthenticated = !authToken.isNullOrBlank(),
+                                            isSmsEnabled = hasSmsPermission,
+                                            isNotificationEnabled = hasNotificationAccess,
+                                            onSyncNowClick = { triggerManualSync(resetFailed = true) },
+                                            onScanSmsClick = { scanSmsInbox(triggerSyncAfter = true) },
+                                            onNavigateQueue = { collectorSubTab = "queue" },
+                                            onNavigatePermissions = { collectorSubTab = "perms" },
+                                            onNavigateSettings = { currentTab = "settings" }
+                                        )
+                                        "queue" -> TransactionQueueScreen(
+                                            transactions = transactions,
+                                            onSyncNowClick = { triggerManualSync(resetFailed = true) },
+                                            onEditTransaction = { id, newDesc, newMerchant ->
+                                                lifecycleScope.launch(Dispatchers.IO) {
+                                                    database.transactionDao().updateTransactionDetails(id, newDesc, newMerchant)
+                                                    withContext(Dispatchers.Main) {
+                                                        Toast.makeText(this@MainActivity, "Transaction named", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            }
+                                        )
+                                        "perms" -> PermissionsSetupScreen(
+                                            isNotificationGranted = hasNotificationAccess,
+                                            isSmsGranted = hasSmsPermission,
+                                            onRequestNotificationAccess = { openNotificationAccessSettings() },
+                                            onRequestSmsPermission = { requestSmsPermission() }
+                                        )
                                     }
                                 }
-                            )
-                            "permissions" -> PermissionsSetupScreen(
-                                isNotificationGranted = hasNotificationAccess,
-                                isSmsGranted = hasSmsPermission,
-                                onRequestNotificationAccess = { openNotificationAccessSettings() },
-                                onRequestSmsPermission = { requestSmsPermission() }
-                            )
+                            }
                             "settings" -> SettingsScreen(
                                 currentServerUrl = serverUrl,
-                                currentWebUrl = webUrl,
                                 deviceFingerprint = fingerprint,
                                 syncStartText = syncStartText,
                                 isAuthenticated = !authToken.isNullOrBlank(),
@@ -256,10 +303,10 @@ class MainActivity : ComponentActivity() {
                                         if (result.first) {
                                             authToken = prefs.getString("auth_token", null)
                                             loggedInEmail = prefs.getString("user_email", null)
-                                            dashboardReloadTrigger++
+                                            apiRefreshSignal++
                                             Toast.makeText(
                                                 this@MainActivity,
-                                                "Connected! Syncing transactions...",
+                                                "Connected! Syncing...",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                             triggerManualSync(resetFailed = true)
@@ -276,19 +323,14 @@ class MainActivity : ComponentActivity() {
                                         .apply()
                                     authToken = null
                                     loggedInEmail = null
-                                    Toast.makeText(this, "Signed out of Cloud Sync", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this, "Signed out", Toast.LENGTH_SHORT).show()
                                 },
-                                onSaveUrls = { newApiUrl, newWebUrl ->
+                                onSaveServerUrl = { newApiUrl ->
                                     val cleanApi = ApiClient.normalizeBaseUrl(newApiUrl)
-                                    val cleanWeb = ApiClient.normalizeBaseUrl(newWebUrl)
-                                    prefs.edit()
-                                        .putString("server_url", cleanApi)
-                                        .putString("web_url", cleanWeb)
-                                        .apply()
+                                    prefs.edit().putString("server_url", cleanApi).apply()
                                     serverUrl = cleanApi
-                                    webUrl = cleanWeb
-                                    dashboardReloadTrigger++
-                                    Toast.makeText(this, "Server & Dashboard URLs saved", Toast.LENGTH_SHORT).show()
+                                    apiRefreshSignal++
+                                    Toast.makeText(this, "API Server URL updated", Toast.LENGTH_SHORT).show()
                                 },
                                 onSetFreshStartNow = {
                                     lifecycleScope.launch {
@@ -296,16 +338,43 @@ class MainActivity : ComponentActivity() {
                                         syncStartEpoch = newEpoch
                                         Toast.makeText(
                                             this@MainActivity,
-                                            "Fresh start set to Now. Past SMS will be ignored.",
+                                            "Fresh start set to Now. Past SMS ignored.",
                                             Toast.LENGTH_SHORT
                                         ).show()
+                                    }
+                                },
+                                onWipeCloudFreshStart = {
+                                    lifecycleScope.launch {
+                                        try {
+                                            val api = ApiClient.create(serverUrl)
+                                            val resp = withContext(Dispatchers.IO) {
+                                                api.freshStartReset(
+                                                    authToken = "Bearer $authToken",
+                                                    request = FreshStartRequest(includeAccounts = true)
+                                                )
+                                            }
+                                            val newEpoch = SmsInboxScanner.resetFreshStartPoint(applicationContext)
+                                            syncStartEpoch = newEpoch
+                                            apiRefreshSignal++
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                if (resp.isSuccessful) "Cloud DB & Phone wiped clean!" else "Reset error: ${resp.code()}",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        } catch (e: Exception) {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Reset failed: ${e.localizedMessage}",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     }
                                 },
                                 onClearQueue = {
                                     lifecycleScope.launch(Dispatchers.IO) {
                                         database.transactionDao().pruneOldSynced(System.currentTimeMillis())
                                         withContext(Dispatchers.Main) {
-                                            Toast.makeText(this@MainActivity, "Synced cache cleared", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(this@MainActivity, "Synced cache pruned", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }
@@ -357,7 +426,7 @@ class MainActivity : ComponentActivity() {
     private fun scanSmsInbox(triggerSyncAfter: Boolean) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
             if (triggerSyncAfter) {
-                Toast.makeText(this, "Grant SMS permission first in Perms tab", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Grant SMS permission first in Permissions", Toast.LENGTH_SHORT).show()
             }
             return
         }
@@ -367,7 +436,7 @@ class MainActivity : ComponentActivity() {
             if (triggerSyncAfter) {
                 Toast.makeText(
                     this@MainActivity,
-                    if (foundCount > 0) "Detected $foundCount new bank SMS!" else "SMS scan complete (no unseen bank SMS)",
+                    if (foundCount > 0) "Detected $foundCount new bank SMS!" else "SMS scan complete (no unseen SMS)",
                     Toast.LENGTH_SHORT
                 ).show()
                 triggerManualSync(resetFailed = true)
@@ -426,7 +495,6 @@ class MainActivity : ComponentActivity() {
                 .putString("last_sync_status", "Connected — syncing...")
                 .apply()
 
-            // Register Android device with backend
             try {
                 val androidId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
                 api.registerDevice(
@@ -439,7 +507,7 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             } catch (_: Exception) {
-                // Non-fatal: batch sync endpoint also auto-registers authenticated devices
+                // Auto-registration also runs on batch sync
             }
 
             Pair(true, null)

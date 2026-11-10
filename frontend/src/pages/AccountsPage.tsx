@@ -180,7 +180,7 @@ export const AccountsPage: React.FC = () => {
 
         <button
           onClick={openAddModal}
-          className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-accent dark:bg-white dark:text-black hover:opacity-90 rounded-lg shadow-subtle transition-all self-start sm:self-auto"
+          className="neo-btn-primary self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Add Account</span>
@@ -220,10 +220,8 @@ export const AccountsPage: React.FC = () => {
             return (
               <div
                 key={acc.id}
-                className={`p-6 bg-surface-light dark:bg-surface-dark border rounded-2xl shadow-subtle flex flex-col justify-between transition-all ${
-                  isClosed
-                    ? 'opacity-60 border-dashed border-gray-300 dark:border-gray-700'
-                    : 'border-border-light dark:border-border-dark hover:border-gray-400 dark:hover:border-gray-600'
+                className={`neo-card-interactive p-6 flex flex-col justify-between ${
+                  isClosed ? 'opacity-60 border-dashed' : ''
                 }`}
               >
                 <div>

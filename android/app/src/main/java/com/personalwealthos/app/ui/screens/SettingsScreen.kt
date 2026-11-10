@@ -5,24 +5,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.personalwealthos.app.ui.theme.NegativeRed
-import com.personalwealthos.app.ui.theme.PositiveGreen
+import com.personalwealthos.app.ui.theme.*
 
 @Composable
 fun SettingsScreen(
     currentServerUrl: String,
-    currentWebUrl: String,
     deviceFingerprint: String,
     syncStartText: String,
     isAuthenticated: Boolean,
@@ -31,252 +29,188 @@ fun SettingsScreen(
     isLoggingIn: Boolean,
     onLoginSubmit: (email: String, password: String) -> Unit,
     onLogoutClick: () -> Unit,
-    onSaveUrls: (apiUrl: String, webUrl: String) -> Unit,
+    onSaveServerUrl: (apiUrl: String) -> Unit,
     onSetFreshStartNow: () -> Unit,
+    onWipeCloudFreshStart: () -> Unit,
     onClearQueue: () -> Unit
 ) {
     var serverUrl by remember(currentServerUrl) { mutableStateOf(currentServerUrl) }
-    var webUrl by remember(currentWebUrl) { mutableStateOf(currentWebUrl) }
     var email by remember { mutableStateOf(loggedInEmail ?: "") }
     var password by remember { mutableStateOf("") }
+    var showCloudResetConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .padding(horizontal = 16.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        Spacer(modifier = Modifier.height(4.dp))
         Column {
-            Text(
-                text = "CONFIG & ACCOUNT",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-            )
-            Text(
-                text = "Settings & Cloud Sync",
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = 20.sp
-            )
+            Text(text = "CONFIG & ACCOUNT", style = MaterialTheme.typography.labelSmall)
+            Text(text = "Vault Settings", style = MaterialTheme.typography.headlineLarge)
         }
 
         // Cloud Authentication Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        NeoGlassCard(containerColor = if (isAuthenticated) MintGlass else neoGlassColor()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isAuthenticated) Icons.Default.CheckCircle else Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = if (isAuthenticated) PositiveGreen else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (isAuthenticated) "Cloud Sync Connected" else "Connect Your Account (Required for Sync)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                }
-
-                if (isAuthenticated) {
-                    Text(
-                        text = "Signed in as ${loggedInEmail ?: "Administrator"}. SMS & UPI transactions will automatically sync to your bank accounts.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                    )
-
-                    OutlinedButton(
-                        onClick = onLogoutClick,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Disconnect / Sign Out", fontSize = 12.sp, color = NegativeRed)
-                    }
-                } else {
-                    Text(
-                        text = "Sign in with your Wealth OS admin credentials to authorize SMS & GPay background syncing and unlock the dashboard.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Admin Email", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
-                    )
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password", fontSize = 12.sp) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
-                    )
-
-                    if (!authStatusMessage.isNullOrBlank()) {
-                        Text(
-                            text = authStatusMessage,
-                            fontSize = 12.sp,
-                            color = NegativeRed
-                        )
-                    }
-
-                    Button(
-                        onClick = { onLoginSubmit(email.trim(), password) },
-                        enabled = !isLoggingIn && email.isNotBlank() && password.isNotBlank(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (isLoggingIn) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Connecting...", fontSize = 12.sp)
-                        } else {
-                            Text("Sign In & Register Device", fontSize = 12.sp)
-                        }
-                    }
-                }
+                Icon(
+                    imageVector = if (isAuthenticated) Icons.Default.CheckCircle else Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = if (isAuthenticated) PositiveGreen else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (isAuthenticated) "Cloud Vault Connected" else "Connect Your Account",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp
+                )
             }
-        }
+            Spacer(modifier = Modifier.height(8.dp))
 
-        // Server & Dashboard URL Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            if (isAuthenticated) {
                 Text(
-                    text = "Server & Dashboard URLs",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+                    text = "Signed in as ${loggedInEmail ?: "Administrator"}. All native screens & SMS sync are live.",
+                    fontSize = 12.sp
                 )
-
+                Spacer(modifier = Modifier.height(10.dp))
+                NeoBrutalButton(
+                    text = "Sign Out",
+                    icon = Icons.Default.Logout,
+                    containerColor = NegativeRed,
+                    contentColor = Color.White,
+                    onClick = onLogoutClick
+                )
+            } else {
                 Text(
-                    text = "Pre-configured for your Render cloud deployment. Edit only if self-hosting elsewhere.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    text = "Sign in with your Wealth OS admin credentials to unlock native portfolio views and cloud SMS sync.",
+                    fontSize = 12.sp
                 )
-
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = { serverUrl = it },
-                    label = { Text("Backend API URL", fontSize = 11.sp) },
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Admin Email", fontSize = 12.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp)
+                    shape = RoundedCornerShape(10.dp)
                 )
-
+                Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
-                    value = webUrl,
-                    onValueChange = { webUrl = it },
-                    label = { Text("Web Dashboard URL", fontSize = 11.sp) },
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password", fontSize = 12.sp) },
                     singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp)
+                    shape = RoundedCornerShape(10.dp)
                 )
-
-                Button(
-                    onClick = { onSaveUrls(serverUrl.trim(), webUrl.trim()) },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Save URLs", fontSize = 12.sp)
+                if (!authStatusMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(text = authStatusMessage, fontSize = 12.sp, color = NegativeRed)
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                NeoBrutalButton(
+                    text = if (isLoggingIn) "Connecting..." else "Sign In & Register Device",
+                    icon = Icons.Default.LockOpen,
+                    enabled = !isLoggingIn && email.isNotBlank() && password.isNotBlank(),
+                    onClick = { onLoginSubmit(email.trim(), password) }
+                )
             }
         }
 
         // Fresh Start Anchor Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Fresh Start Tracking Anchor",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+        NeoGlassCard(containerColor = GoldGlass) {
+            Text(text = "FRESH START ANCHOR", style = MaterialTheme.typography.labelSmall)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Tracking SMS & UPI payments strictly after: $syncStartText",
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            NeoBrutalButton(
+                text = "Set Start to Now & Clear Local Queue",
+                icon = Icons.Default.RestartAlt,
+                containerColor = AmberGold,
+                onClick = onSetFreshStartNow
+            )
+            if (isAuthenticated) {
+                Spacer(modifier = Modifier.height(8.dp))
+                NeoBrutalButton(
+                    text = "Full Fresh Start (Wipe Cloud Accounts & History)",
+                    icon = Icons.Default.DeleteForever,
+                    containerColor = NegativeRed,
+                    contentColor = Color.White,
+                    onClick = { showCloudResetConfirm = true }
                 )
-
-                Text(
-                    text = "Only SMS & UPI payments arriving after: $syncStartText are captured. Older historical messages are ignored.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-
-                Button(
-                    onClick = onSetFreshStartNow,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Set Fresh Start Point to Now & Clear Queue", fontSize = 12.sp)
-                }
             }
+        }
+
+        // Server URL Card
+        NeoGlassCard {
+            Text(text = "BACKEND API SERVER", style = MaterialTheme.typography.labelSmall)
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = serverUrl,
+                onValueChange = { serverUrl = it },
+                label = { Text("API URL", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            NeoBrutalButton(
+                text = "Save API Server",
+                icon = Icons.Default.Save,
+                containerColor = AccentSky,
+                onClick = { onSaveServerUrl(serverUrl.trim()) }
+            )
         }
 
         // Device Details Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Device Registration Fingerprint",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
+        NeoGlassCard {
+            Text(text = "DEVICE FINGERPRINT", style = MaterialTheme.typography.labelSmall)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = deviceFingerprint,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            NeoBrutalButton(
+                text = "Prune Synced Cache",
+                containerColor = SurfaceSolidLight,
+                contentColor = AcidLimeInk,
+                onClick = onClearQueue
+            )
+        }
 
-                Text(
-                    text = deviceFingerprint,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
+        Spacer(modifier = Modifier.height(16.dp))
+    }
 
-                Text(
-                    text = "Used for idempotent batch synchronization and deduplication with PostgreSQL.",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
+    if (showCloudResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showCloudResetConfirm = false },
+            title = { Text("Wipe Cloud Data?", color = NegativeRed, fontWeight = FontWeight.Black) },
+            text = { Text("This deletes ALL bank accounts and transaction history from PostgreSQL AND sets your phone tracking anchor to Now.") },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = NegativeRed, contentColor = Color.White),
+                    onClick = {
+                        showCloudResetConfirm = false
+                        onWipeCloudFreshStart()
+                    }
+                ) { Text("Wipe Everything") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCloudResetConfirm = false }) { Text("Cancel") }
             }
-        }
-
-        // Reset Data
-        OutlinedButton(
-            onClick = onClearQueue,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Clear Synced Local Queue Cache", fontSize = 12.sp)
-        }
+        )
     }
 }

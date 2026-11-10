@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { formatINR } from '../utils/money.js';
 import { logAudit } from './audit.service.js';
+import { calculateAccountBalance } from './ledger.service.js';
 
 // ============================================================================
 // 1. ASSETS & GOLD SERVICE
@@ -720,15 +721,12 @@ export async function getUnifiedWealthOverview(userId: string) {
     prisma.bankAccount.findMany({ where: { userId, status: 'ACTIVE' } }),
   ]);
 
-  // Liquid cash/bank balance
+  // Liquid cash/bank balance (proper debit vs credit accounting)
   let liquidBankPaise = 0n;
   for (const acc of bankAccounts) {
-    const ledger = await prisma.ledgerEntry.aggregate({
-      where: { accountId: acc.id },
-      _sum: { amountPaise: true },
-    });
-    const delta = ledger._sum.amountPaise || 0n;
-    liquidBankPaise += acc.openingBalancePaise + delta;
+    if (acc.accountType === 'CREDIT_CARD') continue;
+    const bal = await calculateAccountBalance(acc.id);
+    liquidBankPaise += bal.currentBalancePaise;
   }
 
   // Gold value

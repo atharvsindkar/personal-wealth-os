@@ -40,24 +40,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   ];
 
   return (
-    <aside className="w-64 bg-surface-light dark:bg-surface-dark border-r border-border-light dark:border-border-dark flex flex-col h-full select-none">
+    <aside className="w-64 bg-white/75 dark:bg-slate-900/80 backdrop-blur-xl border-r-2 border-gray-900 dark:border-slate-200/70 flex flex-col h-full select-none">
       {/* Brand Header */}
-      <div className="h-16 flex items-center px-6 border-b border-border-light dark:border-border-dark gap-3">
-        <div className="w-8 h-8 rounded-lg bg-accent dark:bg-accent-dark flex items-center justify-center text-white dark:text-gray-900 shadow-sm">
+      <div className="h-16 flex items-center px-6 border-b-2 border-gray-900 dark:border-slate-200/70 gap-3">
+        <div className="w-9 h-9 rounded-xl bg-[#A3E635] border-2 border-gray-900 flex items-center justify-center text-gray-950 shadow-[2px_2px_0px_0px_#111827]">
           <ShieldCheck className="w-5 h-5" />
         </div>
         <div>
-          <span className="font-semibold text-sm tracking-wider uppercase text-primaryText-light dark:text-primaryText-dark">
+          <span className="font-display font-bold text-sm tracking-wider uppercase text-primaryText-light dark:text-primaryText-dark">
             Wealth OS
           </span>
           <span className="block text-[10px] text-secondaryText-light dark:text-secondaryText-dark font-mono uppercase tracking-widest">
-            Private Vault
+            Neo-Glass Vault
           </span>
         </div>
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
+      <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -66,10 +66,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
               to={item.path}
               onClick={onCloseMobile}
               className={({ isActive }) =>
-                `flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${
+                `flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
                   isActive
-                    ? 'bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark text-primaryText-light dark:text-primaryText-dark font-semibold shadow-sm'
-                    : 'text-secondaryText-light dark:text-secondaryText-dark hover:text-primaryText-light dark:hover:text-primaryText-dark hover:bg-surfaceSubtle-light/60 dark:hover:bg-surfaceSubtle-dark/60'
+                    ? 'bg-[#A3E635] text-gray-950 border-2 border-gray-900 shadow-[3px_3px_0px_0px_#111827] -translate-x-0.5 -translate-y-0.5'
+                    : 'text-secondaryText-light dark:text-secondaryText-dark border-2 border-transparent hover:border-gray-900/30 dark:hover:border-slate-200/40 hover:bg-white/60 dark:hover:bg-slate-800/60 hover:text-primaryText-light dark:hover:text-primaryText-dark'
                 }`
               }
             >

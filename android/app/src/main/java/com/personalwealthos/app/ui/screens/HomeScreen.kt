@@ -2,7 +2,6 @@ package com.personalwealthos.app.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,8 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.personalwealthos.app.ui.theme.NegativeRed
-import com.personalwealthos.app.ui.theme.PositiveGreen
+import com.personalwealthos.app.ui.theme.*
 
 @Composable
 fun HomeScreen(
@@ -35,10 +33,12 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .padding(horizontal = 16.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        Spacer(modifier = Modifier.height(4.dp))
+
         // App Header
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -49,140 +49,89 @@ fun HomeScreen(
                 Text(
                     text = "COLLECTOR ENGINE",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                 )
                 Text(
                     text = "SMS & UPI Sync",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.headlineLarge
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = if (isAuthenticated) PositiveGreen.copy(alpha = 0.15f) else NegativeRed.copy(alpha = 0.15f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isAuthenticated) Icons.Default.Shield else Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = if (isAuthenticated) PositiveGreen else NegativeRed,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = if (isAuthenticated) "Connected" else "Sign In Needed",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isAuthenticated) PositiveGreen else NegativeRed
-                    )
-                }
-            }
+            NeoBadge(
+                text = if (isAuthenticated) "CONNECTED" else "SIGN IN",
+                bgColor = if (isAuthenticated) AcidLime else NegativeRed,
+                textColor = if (isAuthenticated) AcidLimeInk else Color.White
+            )
         }
 
-        // Alert card when not logged in
         if (!isAuthenticated) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Cloud Sync Not Connected",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    Text(
-                        text = "Transactions stay in Pending until you sign in with your Wealth OS email and password.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
-                    )
-                    Button(
-                        onClick = onNavigateSettings,
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Sign In Now", fontSize = 12.sp)
-                    }
-                }
+            NeoGlassCard(containerColor = RedGlass) {
+                Text(
+                    text = "Cloud Sync Not Connected",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp,
+                    color = NegativeRed
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Transactions remain in Pending until you sign in with your Wealth OS email and password.",
+                    fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                NeoBrutalButton(
+                    text = "Sign In Now",
+                    icon = Icons.Default.LockOpen,
+                    containerColor = AmberGold,
+                    onClick = onNavigateSettings
+                )
             }
         }
 
         // Hero Sync Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+        NeoGlassCard(containerColor = neoGlassColor()) {
+            Text(
+                text = "OFFLINE QUEUE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "$pendingCount Pending" + if (failedCount > 0) " • $failedCount Failed" else "",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Black
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = lastSyncStatus,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Last synced: $lastSyncTime",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "OFFLINE QUEUE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-
-                Text(
-                    text = "$pendingCount Pending" + if (failedCount > 0) " • $failedCount Failed" else "",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Text(
-                    text = lastSyncStatus,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                )
-
-                Text(
-                    text = "Last synced: $lastSyncTime",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onScanSmsClick,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Sms,
-                            contentDescription = "Scan SMS",
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Scan SMS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    Button(
-                        onClick = onSyncNowClick,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Sync,
-                            contentDescription = "Sync",
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Sync Now", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                Box(modifier = Modifier.weight(1f)) {
+                    NeoBrutalButton(
+                        text = "Scan SMS",
+                        icon = Icons.Default.Sms,
+                        containerColor = AccentSky,
+                        onClick = onScanSmsClick
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    NeoBrutalButton(
+                        text = "Sync Now",
+                        icon = Icons.Default.Sync,
+                        containerColor = AcidLime,
+                        onClick = onSyncNowClick
+                    )
                 }
             }
         }
@@ -190,86 +139,63 @@ fun HomeScreen(
         // Service Health Grid
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // SMS Service Card
-            Card(
+            NeoGlassCard(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                containerColor = if (isSmsEnabled) MintGlass else neoGlassColor(),
+                onClick = onNavigatePermissions
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Sms,
-                        contentDescription = "SMS",
-                        tint = if (isSmsEnabled) PositiveGreen else Color.Gray,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = "Bank SMS",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = if (isSmsEnabled) "Inbox + Live active" else "Permission needed",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Sms,
+                    contentDescription = "SMS",
+                    tint = if (isSmsEnabled) PositiveGreen else Color.Gray,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(text = "Bank SMS", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Text(
+                    text = if (isSmsEnabled) "Anchor + Live active" else "Tap to grant",
+                    fontSize = 11.sp
+                )
             }
 
-            // Notification Service Card
-            Card(
+            NeoGlassCard(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                containerColor = if (isNotificationEnabled) MintGlass else neoGlassColor(),
+                onClick = onNavigatePermissions
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.NotificationsActive,
-                        contentDescription = "Notifications",
-                        tint = if (isNotificationEnabled) PositiveGreen else Color.Gray,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = "UPI Listener",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = if (isNotificationEnabled) "GPay, PhonePe active" else "Access required",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = "Notifications",
+                    tint = if (isNotificationEnabled) PositiveGreen else Color.Gray,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(text = "UPI Listener", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Text(
+                    text = if (isNotificationEnabled) "GPay, PhonePe active" else "Tap to enable",
+                    fontSize = 11.sp
+                )
             }
         }
 
         // Quick Links
-        OutlinedButton(
-            onClick = onNavigateQueue,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(imageVector = Icons.Default.ListAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = "View Detected Transaction Queue", fontSize = 13.sp)
-        }
+        NeoBrutalButton(
+            text = "Open Local Queue ($pendingCount Pending)",
+            icon = Icons.Default.ListAlt,
+            containerColor = AmberGold,
+            onClick = onNavigateQueue
+        )
 
-        OutlinedButton(
-            onClick = onNavigatePermissions,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(imageVector = Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = "Configure SMS & Notification Permissions", fontSize = 13.sp)
-        }
+        NeoBrutalButton(
+            text = "Configure Permissions",
+            icon = Icons.Default.Security,
+            containerColor = SurfaceSolidLight,
+            contentColor = AcidLimeInk,
+            onClick = onNavigatePermissions
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }

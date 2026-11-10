@@ -325,17 +325,17 @@ export const TransactionsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <button
             onClick={openTransferModal}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-primaryText-light dark:text-primaryText-dark bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-lg hover:bg-surfaceSubtle-light dark:hover:bg-surfaceSubtle-dark transition-all"
+            className="neo-btn-secondary"
           >
-            <ArrowLeftRight className="w-3.5 h-3.5 text-blue-500" />
+            <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
             <span>Internal Transfer</span>
           </button>
           <button
             onClick={() => openRecordModal('EXPENSE')}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-accent dark:bg-white dark:text-black hover:opacity-90 rounded-lg shadow-subtle transition-all"
+            className="neo-btn-primary"
           >
             <Plus className="w-4 h-4" />
             <span>Record Transaction</span>
@@ -344,7 +344,7 @@ export const TransactionsPage: React.FC = () => {
       </div>
 
       {/* Date Range Selector & Filters Bar */}
-      <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle space-y-3">
+      <div className="neo-card p-4 space-y-3">
         {/* Date Presets + Custom Dates */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-light dark:border-border-dark">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -485,29 +485,29 @@ export const TransactionsPage: React.FC = () => {
 
       {/* Period Summary Totals Banner */}
       {transactionsData?.summary && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
-            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="neo-card-interactive p-4 bg-emerald-50/75 dark:bg-emerald-950/40">
+            <span className="text-[11px] uppercase font-mono font-bold text-secondaryText-light dark:text-secondaryText-dark">
               Period Income
             </span>
-            <p className="text-lg font-bold text-positive mt-1">
+            <p className="font-display text-lg font-bold text-positive mt-1">
               +{transactionsData.summary.totalIncomeFormatted}
             </p>
           </div>
-          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
-            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+          <div className="neo-card-interactive p-4 bg-red-50/75 dark:bg-red-950/40">
+            <span className="text-[11px] uppercase font-mono font-bold text-secondaryText-light dark:text-secondaryText-dark">
               Period Expenses
             </span>
-            <p className="text-lg font-bold text-negative mt-1">
+            <p className="font-display text-lg font-bold text-negative mt-1">
               -{transactionsData.summary.totalExpenseFormatted}
             </p>
           </div>
-          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
-            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+          <div className="neo-card-interactive p-4 bg-[#A3E635]/25 dark:bg-lime-950/40">
+            <span className="text-[11px] uppercase font-mono font-bold text-secondaryText-light dark:text-secondaryText-dark">
               Net Savings
             </span>
             <p
-              className={`text-lg font-bold mt-1 ${
+              className={`font-display text-lg font-bold mt-1 ${
                 BigInt(transactionsData.summary.netFlowPaise) >= 0n
                   ? 'text-positive'
                   : 'text-negative'
@@ -516,13 +516,13 @@ export const TransactionsPage: React.FC = () => {
               {transactionsData.summary.netFlowFormatted}
             </p>
           </div>
-          <div className="p-4 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-subtle">
-            <span className="text-[11px] uppercase font-mono text-secondaryText-light dark:text-secondaryText-dark">
+          <div className="neo-card-interactive p-4 bg-sky-100/70 dark:bg-sky-950/40">
+            <span className="text-[11px] uppercase font-mono font-bold text-secondaryText-light dark:text-secondaryText-dark">
               Savings Rate • Count
             </span>
-            <p className="text-lg font-bold text-primaryText-light dark:text-primaryText-dark mt-1">
+            <p className="font-display text-lg font-bold text-primaryText-light dark:text-primaryText-dark mt-1">
               {transactionsData.summary.savingsRatePercentage}%{' '}
-              <span className="text-xs font-normal text-secondaryText-light dark:text-secondaryText-dark">
+              <span className="text-xs font-mono font-normal text-secondaryText-light dark:text-secondaryText-dark">
                 ({transactionsData.pagination.totalCount} tx)
               </span>
             </p>

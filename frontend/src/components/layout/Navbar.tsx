@@ -15,26 +15,26 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMobileSidebar, pageTitle }
   });
 
   return (
-    <header className="h-16 border-b border-border-light dark:border-border-dark bg-surface-light/80 dark:bg-surface-dark/80 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between px-6">
+    <header className="h-16 border-b-2 border-gray-900 dark:border-slate-200/70 bg-white/65 dark:bg-slate-900/75 backdrop-blur-xl sticky top-0 z-20 flex items-center justify-between px-6">
       <div className="flex items-center gap-4">
         <button
           onClick={onOpenMobileSidebar}
-          className="md:hidden p-2 rounded-lg text-secondaryText-light dark:text-secondaryText-dark hover:bg-surfaceSubtle-light dark:hover:bg-surfaceSubtle-dark"
+          className="md:hidden p-2 rounded-xl border-2 border-gray-900 dark:border-slate-200/80 bg-white/80 dark:bg-slate-800/80 shadow-[2px_2px_0px_0px_#111827] dark:shadow-[2px_2px_0px_0px_#A3E635] text-primaryText-light dark:text-primaryText-dark"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h1 className="text-base font-semibold text-primaryText-light dark:text-primaryText-dark">
+        <h1 className="font-display text-lg font-bold tracking-tight text-primaryText-light dark:text-primaryText-dark">
           {pageTitle}
         </h1>
       </div>
 
       <div className="flex items-center gap-3">
-        <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-full border border-border-light dark:border-border-dark text-[11px] font-mono text-secondaryText-light dark:text-secondaryText-dark">
-          <span className="w-1.5 h-1.5 rounded-full bg-positive animate-pulse"></span>
+        <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-xl bg-white/80 dark:bg-slate-800/80 border-2 border-gray-900 dark:border-slate-200/70 shadow-[2px_2px_0px_0px_#111827] dark:shadow-[2px_2px_0px_0px_#38BDF8] text-[11px] font-mono font-bold text-primaryText-light dark:text-primaryText-dark">
+          <span className="w-2 h-2 rounded-full bg-positive animate-pulse"></span>
           <span>{currentDate}</span>
         </div>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-[11px] font-medium border border-emerald-200/60 dark:border-emerald-800/40">
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#A3E635] text-gray-950 text-[11px] font-mono font-bold border-2 border-gray-900 shadow-[2px_2px_0px_0px_#111827]">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Encrypted Vault</span>
         </div>
