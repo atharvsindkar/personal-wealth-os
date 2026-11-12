@@ -257,10 +257,19 @@ data class CreateTransactionRequest(
 )
 
 data class UpdateTransactionRequest(
+    val accountId: String? = null,
     val description: String,
     val merchant: String? = null,
     val categoryId: String? = null,
     val notes: String? = null
+)
+
+data class ReverseTransactionRequest(
+    val reason: String = "Reversed via Android app"
+)
+
+data class MobileSettingsDto(
+    val defaultUpiAccountId: String? = null
 )
 
 data class CreateTransferRequest(
@@ -611,8 +620,26 @@ interface WealthOsApiService {
     @POST("api/v1/transactions/{id}/reverse")
     suspend fun reverseTransaction(
         @Header("Authorization") authToken: String,
+        @Path("id") transactionId: String,
+        @Body request: ReverseTransactionRequest = ReverseTransactionRequest()
+    ): Response<GenericApiResponse<Any>>
+
+    @DELETE("api/v1/transactions/{id}")
+    suspend fun deleteTransaction(
+        @Header("Authorization") authToken: String,
         @Path("id") transactionId: String
     ): Response<GenericApiResponse<Any>>
+
+    @GET("api/v1/mobile/settings")
+    suspend fun getMobileSettings(
+        @Header("Authorization") authToken: String
+    ): Response<GenericApiResponse<MobileSettingsDto>>
+
+    @retrofit2.http.PUT("api/v1/mobile/settings")
+    suspend fun updateMobileSettings(
+        @Header("Authorization") authToken: String,
+        @Body request: MobileSettingsDto
+    ): Response<GenericApiResponse<MobileSettingsDto>>
 
     @POST("api/v1/transfers")
     suspend fun createTransfer(
@@ -750,14 +777,14 @@ interface WealthOsApiService {
 
     // Statement Import
     @Multipart
-    @POST("api/v1/import/statements")
+    @POST("api/v1/imports/statements")
     suspend fun uploadStatementForPreview(
         @Header("Authorization") authToken: String,
         @Part("accountId") accountId: RequestBody,
         @Part statement: MultipartBody.Part
     ): Response<GenericApiResponse<StatementImportPreviewDto>>
 
-    @POST("api/v1/import/{id}/confirm")
+    @POST("api/v1/imports/{id}/confirm")
     suspend fun confirmStatementImport(
         @Header("Authorization") authToken: String,
         @Path("id") importId: String

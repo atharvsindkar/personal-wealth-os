@@ -414,28 +414,58 @@ export async function updateTransaction(params: {
   if (!existing) throw new Error('Transaction not found');
   if (existing.isReversal) throw new Error('Reversal transactions cannot be modified');
 
-  const updated = await prisma.financialTransaction.update({
-    where: { id: transactionId },
-    data: {
-      ...(data.description && { description: data.description.trim() }),
-      ...(data.merchant !== undefined && { merchant: data.merchant?.trim() || null }),
-      ...(data.categoryId !== undefined && { categoryId: data.categoryId || null }),
-      ...(data.notes !== undefined && { notes: data.notes?.trim() || null }),
-      ...(data.status && { status: data.status as TransactionStatus }),
-    },
-  });
+  const isReassigningAccount = Boolean(data.accountId && data.accountId !== existing.accountId);
+  if (isReassigningAccount) {
+    if (existing.type === TransactionType.INTERNAL_TRANSFER) {
+      throw new Error('Internal transfers cannot have a single bank account changed');
+    }
+    const targetAcc = await prisma.bankAccount.findFirst({
+      where: { id: data.accountId, userId, status: 'ACTIVE' },
+    });
+    if (!targetAcc) {
+      throw new Error('Target bank account not found or is inactive');
+    }
+  }
 
-  if (data.categoryId !== undefined) {
-    await prisma.ledgerEntry.updateMany({
-      where: {
-        transactionId: updated.id,
-        accountId: null,
-      },
+  const updated = await prisma.$transaction(async (tx) => {
+    const saved = await tx.financialTransaction.update({
+      where: { id: transactionId },
       data: {
-        categoryId: data.categoryId || null,
+        ...(isReassigningAccount && data.accountId ? { accountId: data.accountId } : {}),
+        ...(data.description && { description: data.description.trim() }),
+        ...(data.merchant !== undefined && { merchant: data.merchant?.trim() || null }),
+        ...(data.categoryId !== undefined && { categoryId: data.categoryId || null }),
+        ...(data.notes !== undefined && { notes: data.notes?.trim() || null }),
+        ...(data.status && { status: data.status as TransactionStatus }),
       },
     });
-  }
+
+    if (isReassigningAccount && data.accountId) {
+      await tx.ledgerEntry.updateMany({
+        where: {
+          transactionId: saved.id,
+          accountId: existing.accountId,
+        },
+        data: {
+          accountId: data.accountId,
+        },
+      });
+    }
+
+    if (data.categoryId !== undefined) {
+      await tx.ledgerEntry.updateMany({
+        where: {
+          transactionId: saved.id,
+          accountId: null,
+        },
+        data: {
+          categoryId: data.categoryId || null,
+        },
+      });
+    }
+
+    return saved;
+  });
 
   await logAudit({
     userId,
@@ -557,4 +587,50 @@ export async function reverseTransaction(params: {
   });
 
   return getTransactionById(userId, reversalTx.id);
+}
+
+export async function deleteTransaction(params: {
+  userId: string;
+  transactionId: string;
+  ipAddress?: string;
+  userAgent?: string;
+}) {
+  const { userId, transactionId, ipAddress, userAgent } = params;
+
+  const existing = await prisma.financialTransaction.findFirst({
+    where: { id: transactionId, userId },
+  });
+
+  if (!existing) throw new Error('Transaction not found');
+
+  await prisma.$transaction(async (tx) => {
+    // Clean up any paired reversal rows referencing this transaction
+    await tx.financialTransaction.deleteMany({
+      where: { userId, reversedTransactionId: existing.id },
+    });
+
+    await tx.financialTransaction.delete({
+      where: { id: existing.id },
+    });
+  });
+
+  await logAudit({
+    userId,
+    action: 'DELETE_FINANCIAL_TRANSACTION',
+    entityType: 'FinancialTransaction',
+    entityId: existing.id,
+    oldValues: {
+      accountId: existing.accountId,
+      amountFormatted: formatINR(existing.amountPaise),
+      direction: existing.direction,
+      description: existing.description,
+    },
+    ipAddress,
+    userAgent,
+  });
+
+  return {
+    success: true,
+    message: 'Transaction deleted and account balance updated cleanly.',
+  };
 }

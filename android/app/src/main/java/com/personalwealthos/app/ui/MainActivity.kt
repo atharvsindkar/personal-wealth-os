@@ -312,6 +312,7 @@ class MainActivity : ComponentActivity() {
                                 deviceFingerprint = fingerprint,
                                 syncStartText = syncStartText,
                                 themeMode = themeMode,
+                                authToken = authToken,
                                 isAuthenticated = !authToken.isNullOrBlank(),
                                 loggedInEmail = loggedInEmail,
                                 authStatusMessage = authErrorMessage,

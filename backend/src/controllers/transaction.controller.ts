@@ -65,7 +65,7 @@ export async function updateTransaction(req: AuthenticatedRequest, res: Response
 }
 
 export async function reverseTransaction(req: AuthenticatedRequest, res: Response): Promise<void> {
-  const validated = reverseTransactionSchema.parse(req.body);
+  const validated = reverseTransactionSchema.parse(req.body || {});
   const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress;
   const userAgent = req.headers['user-agent'];
 
@@ -82,4 +82,18 @@ export async function reverseTransaction(req: AuthenticatedRequest, res: Respons
     message: 'Transaction successfully reversed with offsetting audit ledger entries',
     data: reversal,
   });
+}
+
+export async function deleteTransaction(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress;
+  const userAgent = req.headers['user-agent'];
+
+  const result = await transactionService.deleteTransaction({
+    userId: req.user!.id,
+    transactionId: req.params.id,
+    ipAddress,
+    userAgent,
+  });
+
+  res.status(200).json(result);
 }

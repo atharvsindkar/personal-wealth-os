@@ -10,5 +10,7 @@ router.use(requireAuth);
 router.post('/devices/register', asyncHandler(mobileController.registerDevice as any));
 router.post('/sync', asyncHandler(mobileController.syncTransactions as any));
 router.get('/sync/status', asyncHandler(mobileController.getSyncStatus as any));
+router.get('/settings', asyncHandler(mobileController.getSettings as any));
+router.put('/settings', asyncHandler(mobileController.updateSettings as any));
 
 export default router;

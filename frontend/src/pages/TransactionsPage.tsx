@@ -16,6 +16,7 @@ import {
   Building2,
   Calendar,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import { api } from '../api/client';
 import {
@@ -51,6 +52,7 @@ export const TransactionsPage: React.FC = () => {
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<FinancialTransaction | null>(null);
+  const [editAccountId, setEditAccountId] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editMerchant, setEditMerchant] = useState('');
   const [editCategoryId, setEditCategoryId] = useState('');
@@ -207,6 +209,7 @@ export const TransactionsPage: React.FC = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
       queryClient.invalidateQueries({ queryKey: ['category-breakdown'] });
       setEditingTx(null);
@@ -216,8 +219,26 @@ export const TransactionsPage: React.FC = () => {
     },
   });
 
+  const deleteTxMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await api.delete(`/transactions/${id}`);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['category-breakdown'] });
+      setEditingTx(null);
+    },
+    onError: (err: any) => {
+      alert(err.response?.data?.error?.details || 'Failed to delete transaction');
+    },
+  });
+
   const openEditModal = (tx: FinancialTransaction) => {
     setEditingTx(tx);
+    setEditAccountId(tx.accountId || '');
     setEditDescription(tx.description);
     setEditMerchant(tx.merchant || '');
     setEditCategoryId(tx.categoryId || '');
@@ -1165,6 +1186,9 @@ export const TransactionsPage: React.FC = () => {
                 updateTxMutation.mutate({
                   id: editingTx.id,
                   payload: {
+                    ...(editingTx.type !== 'INTERNAL_TRANSFER' && editAccountId && editAccountId !== editingTx.accountId
+                      ? { accountId: editAccountId }
+                      : {}),
                     description: editDescription.trim(),
                     merchant: editMerchant.trim() || null,
                     categoryId: editCategoryId || null,
@@ -1174,6 +1198,25 @@ export const TransactionsPage: React.FC = () => {
               }}
               className="space-y-4"
             >
+              {editingTx.type !== 'INTERNAL_TRANSFER' && accounts.length > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-primaryText-light dark:text-primaryText-dark mb-1">
+                    Bank Account
+                  </label>
+                  <select
+                    value={editAccountId}
+                    onChange={(e) => setEditAccountId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-surfaceSubtle-light dark:bg-surfaceSubtle-dark border border-border-light dark:border-border-dark rounded-lg text-primaryText-light dark:text-primaryText-dark focus:outline-none"
+                  >
+                    {accounts.filter((a) => a.status === 'ACTIVE').map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.accountNickname} ({acc.bankName})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-medium text-primaryText-light dark:text-primaryText-dark mb-1">
                   Where You Spent / Purpose
@@ -1232,21 +1275,36 @@ export const TransactionsPage: React.FC = () => {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-border-light dark:border-border-dark">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-light dark:border-border-dark">
                 <button
                   type="button"
-                  onClick={() => setEditingTx(null)}
-                  className="px-4 py-2 text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark"
+                  disabled={deleteTxMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm('Delete this transaction permanently and restore the bank balance?')) {
+                      deleteTxMutation.mutate(editingTx.id);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-negative border border-red-200 dark:border-red-900 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30"
                 >
-                  Cancel
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {deleteTxMutation.isPending ? 'Deleting...' : 'Delete'}
                 </button>
-                <button
-                  type="submit"
-                  disabled={updateTxMutation.isPending}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-accent dark:bg-white dark:text-black rounded-lg hover:opacity-90"
-                >
-                  {updateTxMutation.isPending ? 'Saving...' : 'Save Name'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingTx(null)}
+                    className="px-4 py-2 text-xs font-medium text-secondaryText-light dark:text-secondaryText-dark"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={updateTxMutation.isPending}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-accent dark:bg-white dark:text-black rounded-lg hover:opacity-90"
+                  >
+                    {updateTxMutation.isPending ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

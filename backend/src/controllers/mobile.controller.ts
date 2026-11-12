@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { z } from 'zod';
 import { AuthenticatedRequest } from '../types/index.js';
 import { registerDeviceSchema, batchSyncSchema } from '../validations/mobile.validation.js';
 import * as mobileService from '../services/mobile.service.js';
@@ -46,5 +47,29 @@ export async function getSyncStatus(req: AuthenticatedRequest, res: Response): P
   res.status(200).json({
     success: true,
     data: status,
+  });
+}
+
+export async function getSettings(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const settings = await mobileService.getMobileSettings(req.user!.id);
+  res.status(200).json({
+    success: true,
+    data: settings,
+  });
+}
+
+export async function updateSettings(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const schema = z.object({
+    defaultUpiAccountId: z.string().uuid().nullable().optional(),
+  });
+  const parsed = schema.parse(req.body || {});
+  const updated = await mobileService.updateMobileSettings({
+    userId: req.user!.id,
+    defaultUpiAccountId: parsed.defaultUpiAccountId ?? null,
+  });
+  res.status(200).json({
+    success: true,
+    message: 'Default UPI account preference updated',
+    data: updated,
   });
 }

@@ -55,6 +55,7 @@ export const createTransactionSchema = z.object({
 });
 
 export const updateTransactionSchema = z.object({
+  accountId: z.string().uuid('Invalid account ID').optional(),
   description: z.string().min(1).max(255).optional(),
   merchant: z.string().max(100).optional().nullable(),
   categoryId: z.string().uuid().optional().nullable(),
@@ -63,7 +64,7 @@ export const updateTransactionSchema = z.object({
 });
 
 export const reverseTransactionSchema = z.object({
-  reason: z.string().min(3, 'Reversal reason is required').max(255),
+  reason: z.string().min(1).max(255).optional().default('Reversed by user'),
 });
 
 export const listTransactionsQuerySchema = z.object({

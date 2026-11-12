@@ -96,6 +96,7 @@ fun NativeTransactionsScreen(
     var txToEdit by remember { mutableStateOf<TransactionItemDto?>(null) }
     var editDesc by remember { mutableStateOf("") }
     var editMerchant by remember { mutableStateOf("") }
+    var editAccountId by remember { mutableStateOf("") }
     var editCategoryId by remember { mutableStateOf<String?>(null) }
     var isUpdatingTx by remember { mutableStateOf(false) }
 
@@ -500,6 +501,7 @@ fun NativeTransactionsScreen(
                                     txToEdit = tx
                                     editDesc = tx.description
                                     editMerchant = tx.merchant ?: ""
+                                    editAccountId = tx.accountId
                                     editCategoryId = tx.categoryId
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -613,6 +615,18 @@ fun NativeTransactionsScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (!tx.isTransfer && !tx.isReversal && accounts.isNotEmpty()) {
+                        Text("Bank Account", style = MaterialTheme.typography.labelMedium, color = textSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(accounts.filter { it.status.equals("ACTIVE", ignoreCase = true) }, key = { it.id }) { acct ->
+                                BentoPill(
+                                    label = acct.accountNickname,
+                                    selected = editAccountId == acct.id,
+                                    onClick = { editAccountId = acct.id }
+                                )
+                            }
+                        }
+                    }
                     if (categories.isNotEmpty()) {
                         Text("Category", style = MaterialTheme.typography.labelMedium, color = textSecondary)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -625,35 +639,76 @@ fun NativeTransactionsScreen(
                             }
                         }
                     }
-                    if (!tx.isReversal) {
-                        HorizontalDivider(thickness = 1.dp, color = borderColor)
+                    HorizontalDivider(thickness = 1.dp, color = borderColor)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!tx.isReversal) {
+                            BentoSecondaryButton(
+                                text = "Reverse",
+                                icon = Icons.Default.Undo,
+                                contentColor = AmberAccent,
+                                borderColor = AmberAccent.copy(alpha = 0.45f),
+                                enabled = !isUpdatingTx,
+                                onClick = {
+                                    val token = authToken?.trim().orEmpty()
+                                    scope.launch {
+                                        isUpdatingTx = true
+                                        try {
+                                            val res = ApiClient.create(serverUrl).reverseTransaction(
+                                                "Bearer $token",
+                                                tx.id,
+                                                ReverseTransactionRequest("Reversed via Android app")
+                                            )
+                                            if (res.isSuccessful) {
+                                                actionFeedback = "Transaction reversed cleanly."
+                                                txToEdit = null
+                                                loadLedger()
+                                            } else {
+                                                errorMessage = res.body()?.message ?: "Reverse failed (${res.code()})"
+                                                txToEdit = null
+                                            }
+                                        } catch (e: Exception) {
+                                            errorMessage = e.localizedMessage ?: "Network error"
+                                            txToEdit = null
+                                        } finally {
+                                            isUpdatingTx = false
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         BentoSecondaryButton(
-                            text = "Reverse / Undo Entry",
-                            icon = Icons.Default.Undo,
+                            text = "Delete",
+                            icon = Icons.Default.DeleteOutline,
                             contentColor = NegativeRed,
-                            borderColor = NegativeRed.copy(alpha = 0.4f),
+                            borderColor = NegativeRed.copy(alpha = 0.45f),
                             enabled = !isUpdatingTx,
                             onClick = {
                                 val token = authToken?.trim().orEmpty()
                                 scope.launch {
                                     isUpdatingTx = true
                                     try {
-                                        val res = ApiClient.create(serverUrl).reverseTransaction("Bearer $token", tx.id)
+                                        val res = ApiClient.create(serverUrl).deleteTransaction("Bearer $token", tx.id)
                                         if (res.isSuccessful) {
-                                            actionFeedback = "Transaction reversed cleanly."
+                                            actionFeedback = "Deleted transaction & restored balance."
                                             txToEdit = null
                                             loadLedger()
                                         } else {
-                                            errorMessage = res.body()?.message ?: "Could not reverse transaction"
+                                            errorMessage = res.body()?.message ?: "Delete failed (${res.code()})"
+                                            txToEdit = null
                                         }
                                     } catch (e: Exception) {
                                         errorMessage = e.localizedMessage ?: "Network error"
+                                        txToEdit = null
                                     } finally {
                                         isUpdatingTx = false
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -672,13 +727,14 @@ fun NativeTransactionsScreen(
                                     "Bearer $token",
                                     tx.id,
                                     UpdateTransactionRequest(
+                                        accountId = if (!tx.isTransfer && editAccountId.isNotBlank() && editAccountId != tx.accountId) editAccountId else null,
                                         description = finalDesc,
                                         merchant = editMerchant.trim().ifBlank { null },
                                         categoryId = editCategoryId
                                     )
                                 )
                                 if (res.isSuccessful) {
-                                    actionFeedback = "Renamed to '$finalDesc'."
+                                    actionFeedback = "Updated '$finalDesc' cleanly."
                                     txToEdit = null
                                     loadLedger()
                                 } else {

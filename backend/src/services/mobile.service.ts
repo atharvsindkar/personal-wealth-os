@@ -100,9 +100,47 @@ function matchesBankName(accountBankName: string, accountNickname: string, incom
   return false;
 }
 
+const DEFAULT_UPI_SETTING_KEY = 'DEFAULT_UPI_ACCOUNT_ID';
+const CROSS_SOURCE_MERGE_WINDOW_MS = 15 * 60 * 1000;
+
+export async function getMobileSettings(userId: string) {
+  const setting = await prisma.appSetting.findUnique({
+    where: { userId_key: { userId, key: DEFAULT_UPI_SETTING_KEY } },
+  });
+  return {
+    defaultUpiAccountId: setting?.value || null,
+  };
+}
+
+export async function updateMobileSettings(params: { userId: string; defaultUpiAccountId: string | null }) {
+  const { userId, defaultUpiAccountId } = params;
+  if (!defaultUpiAccountId) {
+    await prisma.appSetting.deleteMany({
+      where: { userId, key: DEFAULT_UPI_SETTING_KEY },
+    });
+    return { defaultUpiAccountId: null };
+  }
+
+  const acc = await prisma.bankAccount.findFirst({
+    where: { id: defaultUpiAccountId, userId, status: 'ACTIVE' },
+  });
+  if (!acc) {
+    throw new Error('Selected default UPI account not found or inactive');
+  }
+
+  await prisma.appSetting.upsert({
+    where: { userId_key: { userId, key: DEFAULT_UPI_SETTING_KEY } },
+    update: { value: acc.id },
+    create: { userId, key: DEFAULT_UPI_SETTING_KEY, value: acc.id },
+  });
+
+  return { defaultUpiAccountId: acc.id };
+}
+
 function resolveTargetAccount<T extends { id: string; bankName: string; accountNickname: string; lastFourDigits: string | null; accountType: AccountType }>(
   userAccounts: T[],
-  item: { bankName: string; accountLastFour?: string | null; description: string; rawSnippet?: string | null; sourceType: string }
+  item: { bankName: string; accountLastFour?: string | null; description: string; rawSnippet?: string | null; sourceType: string },
+  defaultUpiAccountId?: string | null
 ): T {
   // 1. Exact/alias match on BOTH last 4 digits and bank name
   if (item.accountLastFour) {
@@ -136,7 +174,13 @@ function resolveTargetAccount<T extends { id: string; bankName: string; accountN
   );
   if (snippetBankMatch) return snippetBankMatch;
 
-  // 5. Prefer primary non-cash bank account as fallback instead of "Cash in Hand"
+  // 5. Use user-configured Default UPI Account for bankless UPI notifications (e.g. GPay -> Post Bank)
+  if (defaultUpiAccountId) {
+    const preferred = userAccounts.find((acc) => acc.id === defaultUpiAccountId);
+    if (preferred) return preferred;
+  }
+
+  // 6. Fallback to primary non-cash bank account
   return userAccounts.find((acc) => acc.accountType !== AccountType.CASH) || userAccounts[0];
 }
 
@@ -173,10 +217,11 @@ export async function batchSyncMobileTransactions(params: {
     });
   }
 
-  // Fetch user accounts and categories for mapping
-  const [userAccounts, userCategories] = await Promise.all([
+  // Fetch user accounts, categories, and default UPI routing preference
+  const [userAccounts, userCategories, mobileSettings] = await Promise.all([
     prisma.bankAccount.findMany({ where: { userId, status: 'ACTIVE' }, orderBy: { createdAt: 'asc' } }),
     prisma.category.findMany({ where: { userId } }),
+    getMobileSettings(userId),
   ]);
 
   if (userAccounts.length === 0) {
@@ -229,8 +274,8 @@ export async function batchSyncMobileTransactions(params: {
         }
       }
 
-      // 3. Resolve Target Account (alias-aware matching by last 4 digits, bank name, or snippet)
-      const targetAccount = resolveTargetAccount(userAccounts, item);
+      // 3. Resolve Target Account (alias-aware matching by last 4 digits, bank name, snippet, or default UPI account)
+      const targetAccount = resolveTargetAccount(userAccounts, item, mobileSettings.defaultUpiAccountId);
 
       // Ensure transaction type aligns with direction (CREDIT -> INCOME unless explicit REFUND/TRANSFER)
       const effectiveType: TransactionType =
@@ -240,6 +285,93 @@ export async function batchSyncMobileTransactions(params: {
 
       const amountPaise = toPaise(item.amount);
       const txDate = new Date(item.transactionDate);
+      const incomingSourceType =
+        item.sourceType === 'BANK_SMS' ? TransactionSourceType.BANK_SMS : TransactionSourceType.UPI_NOTIFICATION;
+      const oppositeSourceType =
+        incomingSourceType === TransactionSourceType.BANK_SMS
+          ? TransactionSourceType.UPI_NOTIFICATION
+          : TransactionSourceType.BANK_SMS;
+
+      // 3b. Cross-source smart merge (prevent double-counting when BOTH GPay notification and Bank SMS arrive)
+      const windowStart = new Date(txDate.getTime() - CROSS_SOURCE_MERGE_WINDOW_MS);
+      const windowEnd = new Date(txDate.getTime() + CROSS_SOURCE_MERGE_WINDOW_MS);
+      const crossSourceCandidates = await prisma.financialTransaction.findMany({
+        where: {
+          userId,
+          amountPaise,
+          direction: item.direction as TransactionDirection,
+          isReversal: false,
+          source: oppositeSourceType,
+          transactionDate: { gte: windowStart, lte: windowEnd },
+        },
+        include: { sources: true },
+        orderBy: { transactionDate: 'desc' },
+      });
+
+      const pairedTx = crossSourceCandidates.find(
+        (cand) => !cand.sources.some((s) => s.sourceType === incomingSourceType)
+      );
+
+      if (pairedTx) {
+        await prisma.$transaction(async (tx) => {
+          await tx.transactionSource.create({
+            data: {
+              transactionId: pairedTx.id,
+              sourceType: incomingSourceType,
+              rawContent: item.rawSnippet?.trim() || null,
+              sender: item.bankName,
+              deduplicationHash: item.deduplicationHash,
+            },
+          });
+
+          if (incomingSourceType === TransactionSourceType.BANK_SMS) {
+            // Bank SMS is authoritative on which exact bank account (e.g. Indian Bank vs Post Bank) and UTR Ref
+            const shouldMoveAccount = pairedTx.accountId !== targetAccount.id;
+            await tx.financialTransaction.update({
+              where: { id: pairedTx.id },
+              data: {
+                ...(shouldMoveAccount ? { accountId: targetAccount.id } : {}),
+                ...(item.referenceNumber?.trim() && !pairedTx.referenceNumber
+                  ? { referenceNumber: item.referenceNumber.trim() }
+                  : {}),
+                ...(!pairedTx.merchant && item.merchant?.trim()
+                  ? { merchant: item.merchant.trim() }
+                  : {}),
+                source: TransactionSourceType.BANK_SMS,
+                notes: 'Merged UPI notification + Bank SMS',
+              },
+            });
+
+            if (shouldMoveAccount) {
+              await tx.ledgerEntry.updateMany({
+                where: {
+                  transactionId: pairedTx.id,
+                  accountId: pairedTx.accountId,
+                },
+                data: { accountId: targetAccount.id },
+              });
+            }
+          } else if (!pairedTx.merchant && item.merchant?.trim()) {
+            // UPI notification arrived after Bank SMS: enrich merchant if SMS lacked a clean payee name
+            await tx.financialTransaction.update({
+              where: { id: pairedTx.id },
+              data: { merchant: item.merchant.trim() },
+            });
+          }
+        });
+
+        duplicateCount++;
+        syncResults.push({
+          clientQueueId: item.clientQueueId,
+          status: 'DUPLICATE',
+          transactionId: pairedTx.id,
+          reason:
+            incomingSourceType === TransactionSourceType.BANK_SMS
+              ? 'Merged Bank SMS into existing UPI alert and verified target bank account'
+              : 'Matched existing Bank SMS transaction within 15m window',
+        });
+        continue;
+      }
 
       // Auto-suggest category
       const categoryId =

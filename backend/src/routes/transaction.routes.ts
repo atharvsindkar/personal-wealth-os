@@ -12,5 +12,6 @@ router.post('/', asyncHandler(transactionController.createTransaction as any));
 router.get('/:id', asyncHandler(transactionController.getTransaction as any));
 router.patch('/:id', asyncHandler(transactionController.updateTransaction as any));
 router.post('/:id/reverse', asyncHandler(transactionController.reverseTransaction as any));
+router.delete('/:id', asyncHandler(transactionController.deleteTransaction as any));
 
 export default router;

@@ -2,6 +2,8 @@ package com.personalwealthos.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,7 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.personalwealthos.app.data.remote.ApiClient
+import com.personalwealthos.app.data.remote.BankAccountDto
+import com.personalwealthos.app.data.remote.MobileSettingsDto
 import com.personalwealthos.app.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -26,6 +32,7 @@ fun SettingsScreen(
     deviceFingerprint: String,
     syncStartText: String,
     themeMode: String,
+    authToken: String?,
     isAuthenticated: Boolean,
     loggedInEmail: String?,
     authStatusMessage: String?,
@@ -38,6 +45,7 @@ fun SettingsScreen(
     onWipeCloudFreshStart: () -> Unit,
     onClearQueue: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     val textPrimary = bentoPrimaryTextColor()
     val textSecondary = bentoSecondaryTextColor()
     val subtleBg = bentoSubtleColor()
@@ -46,6 +54,34 @@ fun SettingsScreen(
     var passwordInput by remember { mutableStateOf("") }
     var serverUrlInput by remember(currentServerUrl) { mutableStateOf(currentServerUrl) }
     var showCloudWipeConfirm by remember { mutableStateOf(false) }
+
+    var bankAccounts by remember { mutableStateOf<List<BankAccountDto>>(emptyList()) }
+    var defaultUpiAccountId by remember { mutableStateOf<String?>(null) }
+    var upiSettingFeedback by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(isAuthenticated, authToken, currentServerUrl) {
+        val token = authToken?.trim().orEmpty()
+        if (!isAuthenticated || token.isEmpty()) {
+            bankAccounts = emptyList()
+            defaultUpiAccountId = null
+            return@LaunchedEffect
+        }
+        try {
+            val api = ApiClient.create(currentServerUrl)
+            val bearer = "Bearer $token"
+            api.listAccounts(bearer).let { res ->
+                if (res.isSuccessful && res.body()?.data != null) {
+                    bankAccounts = res.body()!!.data!!.filter { it.status.equals("ACTIVE", ignoreCase = true) }
+                }
+            }
+            api.getMobileSettings(bearer).let { res ->
+                if (res.isSuccessful && res.body()?.data != null) {
+                    defaultUpiAccountId = res.body()!!.data!!.defaultUpiAccountId
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -175,6 +211,60 @@ fun SettingsScreen(
                     onClick = { onLoginSubmit(emailInput.trim(), passwordInput) },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+        }
+
+        // 1b. DEFAULT UPI APP ACCOUNT ROUTING
+        if (isAuthenticated && bankAccounts.isNotEmpty()) {
+            BentoCard(contentPadding = PaddingValues(18.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    BentoIconBadge(
+                        icon = Icons.Default.AccountBalance,
+                        tintColor = PositiveGreen,
+                        containerColor = bentoMintTint()
+                    )
+                    Column {
+                        Text("Default GPay / UPI Bank", style = MaterialTheme.typography.titleMedium, color = textPrimary)
+                        Text(
+                            text = "Used when GPay notifies without a bank SMS (e.g. Post Bank). If a Bank SMS arrives later, it auto-merges into that SMS bank.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textSecondary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(bankAccounts, key = { it.id }) { acct ->
+                        BentoPill(
+                            label = "${acct.accountNickname}${acct.lastFourDigits?.let { " ••$it" } ?: ""}",
+                            selected = defaultUpiAccountId == acct.id,
+                            onClick = {
+                                val token = authToken?.trim().orEmpty()
+                                if (token.isEmpty()) return@BentoPill
+                                scope.launch {
+                                    try {
+                                        val res = ApiClient.create(currentServerUrl).updateMobileSettings(
+                                            "Bearer $token",
+                                            MobileSettingsDto(defaultUpiAccountId = acct.id)
+                                        )
+                                        if (res.isSuccessful) {
+                                            defaultUpiAccountId = acct.id
+                                            upiSettingFeedback = "Default UPI bank set to ${acct.accountNickname}."
+                                        }
+                                    } catch (_: Exception) {
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+                if (!upiSettingFeedback.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(upiSettingFeedback!!, style = MaterialTheme.typography.labelMedium, color = PositiveGreen)
+                }
             }
         }
 
